@@ -9,6 +9,18 @@ let races=parseCard(target);
 // A first-day top legitimately has no prior rides. Keep the checked real
 // cross-day regression available without blocking those new cards.
 if(!races.some(r=>r.players.some(p=>p.meetingResults?.length))){target='line20261116.html';races=parseCard(target);}
+const cardDate=race=>{
+ const start=String(race?.meetingStart||'');
+ if(!/^\\d{8}$/.test(start))return '';
+ const date=new Date(Date.UTC(Number(start.slice(0,4)),Number(start.slice(4,6))-1,Number(start.slice(6))));
+ date.setUTCDate(date.getUTCDate()+Math.max(1,Number(race.meetingDay)||1)-1);
+ return date.toISOString().slice(0,10).replaceAll('-','');
+};
+const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('-','');
+if(races[0]&&cardDate(races[0])>today){
+ const todayCard='line'+today+'.html';
+ if(fs.existsSync(path.join(directory,todayCard))){target=todayCard;races=parseCard(target);}
+}
 const previous=new Map();let mismatch;
 for(const race of races)for(const player of race.players)for(const item of player.meetingResults||[]){
  if(!item.start_source_url)continue;
