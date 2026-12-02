@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium,webkit}=require('playwright-core');
 const browserName=process.env.LAYOUT_BROWSER==='webkit'?'webkit':'chromium';
 const directory=path.resolve(process.argv[2]||'public'),prefix='https://itaingtr.github.io/keirin-lineup2/';
-const currentHTML=fs.readFileSync(path.join(directory,'index.html'),'utf8');
+let currentHTML=fs.readFileSync(path.join(directory,'index.html'),'utf8');
 const archivedHTML=fs.readFileSync(path.join(directory,'line20261122.html'),'utf8');
 const refinementsCSS=fs.readFileSync(path.join(directory,'history-refinements.css'),'utf8');
 if(!currentHTML.includes('data-page-scale="fixed-canvas-20261123"'))throw new Error('Current page must use the fixed canvas');
@@ -11,6 +11,18 @@ if(archivedHTML.includes('data-page-scale="fixed-canvas-20261123"'))throw new Er
 assert.match(refinementsCSS,/-webkit-text-size-adjust:\s*100%/);
 assert.match(refinementsCSS,/text-size-adjust:\s*100%/);
 const parse=html=>JSON.parse(/const races=(.*);\nconst body=/.exec(html)[1]);
+const cardDate=race=>{
+ const start=String(race?.meetingStart||'');
+ if(!/^\d{8}$/.test(start))return '';
+ const date=new Date(Date.UTC(Number(start.slice(0,4)),Number(start.slice(4,6))-1,Number(start.slice(6))));
+ date.setUTCDate(date.getUTCDate()+Math.max(1,Number(race.meetingDay)||1)-1);
+ return date.toISOString().slice(0,10).replaceAll('-','');
+};
+const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('-','');
+if(cardDate(parse(currentHTML)[0])>today){
+ const todayCard=path.join(directory,'line'+today+'.html');
+ if(fs.existsSync(todayCard))currentHTML=fs.readFileSync(todayCard,'utf8');
+}
 const original=parse(currentHTML),sevenVenue=original.find(r=>r.players.length===7).venue;
 const waitLayout=page=>page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
 function altered(html,mode){
