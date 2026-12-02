@@ -74,7 +74,7 @@ https://itaingtr.github.io/keirin-lineup2/handoff/
 
 11月15日　昨日　翌日　更新
 トップ　日程　全選手成績
-立川　富山　川崎　別府　全結果</pre>
+立川　富山　川崎　別府　全結果　決勝</pre>
 <ul>
 <li>見出しは日付・全レース数・全人数だけ。例の31レース／238人を固定値にせず、保存済みの出走表から集計する。</li>
 <li>KEIRINの眉見出し、以前の「S級戦｜並び・選手一覧」、紹介文、調子の操作説明をコンパクト表示から外した。調子の保存失敗などの状態メッセージは残す。</li>
@@ -142,6 +142,7 @@ https://itaingtr.github.io/keirin-lineup2/handoff/
 <li>楽天の結果欄がS/Bだけの場合、Hを推測して補わない。取得元にない数字・コメント・配当を作らない。</li>
 <li>全結果ページは、全出走表と結果欄を最初から開く。前回・成績は自動展開しない。結果読込はブラウザ側で最大3並列。</li>
 </ul>
+<p>「決勝」ボタンは <code>finals.html</code> を開き、10月以降の保存済み記録を日付の新しい順に並べるにゃ。レース種別は「S級決勝」と完全一致するものだけを選び、「準決勝」は除外するにゃ。表示するのは既存の記録にある着順・S/H/B・上がりだけで、未記録のレースや値は足さないにゃ。出走表と結果記録の車番・氏名が照合できたレースだけ載せるにゃ。</p>
 <p>実装：<code>site/race-results.js</code>、<code>race-results.css</code>、<code>scripts/race_results_page.py</code>、<code>site/all-results-nav.js</code>、<code>supabase/functions/race-results/</code>。</p>
 <p>読取用 <code>race-results</code> は既存プロジェクトでJWT検証を有効のまま使用する。既存の公開設定を参照し、公開キーやトークンの値をこの仕様書へ転記しない。取得URL・リダイレクト・時間・サイズ・同時数を制限する。現行はサーバー12秒／3MB、短いメモリキャッシュ5秒。永続保存や新しい定時実行はない。</p>
 </section>

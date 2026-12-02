@@ -268,6 +268,8 @@ def export(site,output,repository=REPOSITORY,*,allow_missing_current_history=Fal
     from compact_navigation import export_navigation
     compact_navigation=export_navigation(site,output,dates,current_day)
     daily_results=export_results(site,output,dates)
+    from finals_page import export_finals
+    finals=export_finals(site,output,dates)
     from rider_search import export_search
     rider_search=export_search(site,output) if (site/'daily-results/search.html').is_file() else None
     handoff=site/'handoff/index.html'
@@ -281,7 +283,7 @@ def export(site,output,repository=REPOSITORY,*,allow_missing_current_history=Fal
             'calendar_index':BASE+'calendar/dates.json','calendar_days':len(calendar['days']),
             'previous_preview':preview,'previous_daily':previous,'ten_preview':ten_preview,'ten_daily':ten_daily,
             'daily_results':daily_results,'race_results':race_results,'rider_search':rider_search,
-            'compact_navigation':compact_navigation}
+            'compact_navigation':compact_navigation,'finals':finals}
 
 
 if __name__=='__main__':
