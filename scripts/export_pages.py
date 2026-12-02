@@ -94,10 +94,11 @@ body.final-race-embed .table-wrap{max-width:none;margin:0}
 def final_race_embed(page):
     """Keep the dated race renderer and links, with an optional single-final view."""
     races = page.find('const races=')
-    marker = '\nconst venueNav=document.getElementById("venue-nav")'
-    position = page.find(marker, races)
-    if races < 0 or position < 0:
+    body = page.find('const body=document.getElementById("rows")', races)
+    position = page.find('\n', body)
+    if races < 0 or body < 0 or position < 0:
         raise ValueError('Dated race renderer is missing')
+    position += 1
     selector = '''
 if(new URLSearchParams(location.search).has("finalRace")){
  const query=new URLSearchParams(location.search);
