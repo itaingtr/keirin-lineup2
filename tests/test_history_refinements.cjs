@@ -42,7 +42,7 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
     // Authentication has its own live browser check. Keep this geometry/data
     // fixture independent of the remote SDK and signed-in user state.
     if(url.pathname.endsWith('/comments-passphrase.js')){await route.fulfill({contentType:'text/javascript',body:'window.keirinBoard={ready:false};'});return;}
-    if(url.hostname==='raw.githubusercontent.com'&&url.pathname.includes('/fallback/kdreams/exacta/')){
+    if(url.hostname==='raw.githubusercontent.com'&&(url.pathname.includes('/fallback/kdreams/exacta/')||url.pathname.includes('/fallback/exacta/'))){
      oddsLoads++;if(oddsDelay)await new Promise(resolve=>setTimeout(resolve,oddsDelay));
      await route.fulfill({status:oddsFailure?503:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(servedOdds)});return;
     }
