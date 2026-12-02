@@ -83,6 +83,37 @@ def rakuten_page(page, day, marks):
     return page,races
 
 
+
+FINAL_RACE_EMBED_STYLE = """<style id="final-race-embed-style">
+body.final-race-embed header,body.final-race-embed .tools,body.final-race-embed #venue-nav,body.final-race-embed footer,body.final-race-embed .page-bottom{display:none!important}
+body.final-race-embed main{max-width:none;margin:0;padding:0}
+body.final-race-embed .table-wrap{max-width:none;margin:0}
+</style>"""
+
+
+def final_race_embed(page):
+    """Keep the dated race renderer and links, with an optional single-final view."""
+    races = page.find('const races=')
+    marker = '\nconst body=document.getElementById("rows")'
+    position = page.find(marker, races)
+    if races < 0 or position < 0:
+        raise ValueError('Dated race renderer is missing')
+    selector = '''
+if(new URLSearchParams(location.search).has("finalRace")){
+ const query=new URLSearchParams(location.search);
+ const selected=Number(query.get("finalRace"));
+ const title=r=>String(r.raceType||"").normalize("NFKC").replace(/\\s/g,"");
+ const finals=races.filter(r=>Number(r.race)===selected&&title(r).endsWith("決勝")&&!title(r).includes("準決勝"));
+ races.splice(0,races.length,...finals);
+ document.body.classList.add("final-race-embed");
+}
+'''
+    page = page[:position] + selector + page[position:]
+    if '</head>' not in page:
+        raise ValueError('Dated race page head is missing')
+    return page.replace('</head>', FINAL_RACE_EMBED_STYLE + '</head>', 1)
+
+
 def public_html(page,day,marks=None,identities=None,details=None):
     if page_date(page)!=day:
         raise ValueError('Page date mismatch')
@@ -136,6 +167,7 @@ def public_html(page,day,marks=None,identities=None,details=None):
         if count!=1:raise ValueError('Automatic comparison reader is missing')
         result,count=re.subn(r'(/odds-current-rakuten\.js)(?:\?[^"\s]*)?',r'\1?v=auto-20261109',result,count=1)
         if count!=1:raise ValueError('Automatic odds reader is missing')
+    result = final_race_embed(result)
     if parse_page(result)!=expected or '/open-web?' in result:
         raise ValueError('Do not alter race data or retain server-only links')
     return result

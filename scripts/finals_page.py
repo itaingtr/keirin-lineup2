@@ -1,90 +1,87 @@
-"""List saved exact-final race matches from the dated pages."""
-from datetime import date
-from html import escape
+"""Show each exact-final card from its original dated page."""
+import json
 from pathlib import Path
-import re
-import unicodedata
-
-from published_card import parse_page
-from recent_flags import read_index, read_record
-from venues import identity
 
 BASE = '/keirin-lineup2/'
 FROM_DATE = '20261001'
 
 
-def is_final(race):
-    title = unicodedata.normalize('NFKC', str(race.get('raceType', '')))
-    return re.sub(r'\s+', '', title) == 'S級決勝'
-
-
-def result_line(player):
-    order = player.get('order')
-    placing = str(order) + '着' if type(order) is int and 1 <= order <= 9 else (
-        player.get('accident') or '記録なし')
-    flags = ' '.join(label + '=' + ('?' if player.get(key) is None else
-                                    '1' if player.get(key) else '0')
-                     for label, key in (('S', 'start'), ('H', 'home'), ('B', 'back')))
-    values = ['着順=' + placing, '車番=' + str(player['no']), player['name'], flags]
-    time = player.get('final_half_record')
-    if time is not None:
-        values.append('上がり=' + str(time))
-    return '<li>' + escape('　'.join(values)) + '</li>'
-
-
-def source_link(race, saved):
-    for player in saved.get('players', []):
-        source = player.get('flag_sources', {}).get('start', {}).get('url')
-        if isinstance(source, str) and source.startswith('https://keirin.kdreams.jp/'):
-            return source
-    return race['source']
-
-
 def export_finals(site, output, dates):
-    site, output = Path(site), Path(output)
-    pointer = read_index(site)
-    sections, seen = [], set()
-    for day in sorted((value for value in dates if FROM_DATE <= value), reverse=True):
-        page = site / ('line' + day + '.html') / 'index.html'
-        if not page.is_file():
-            continue
-        for race in parse_page(page.read_text()):
-            if not is_final(race):
-                continue
-            ident = identity(race['source'])
-            if (ident['date'] != day or ident['race'] != race['race']
-                    or ident['code'] != str(race['venueCode'])):
-                raise ValueError('Final link identity differs from its dated page')
-            race_id = f"{race['race']:02d}{ident['code']}{day}"
-            if race_id in seen:
-                continue
-            seen.add(race_id)
-            entry = pointer['races'].get(race_id)
-            if entry is None:
-                continue
-            saved = read_record(site, entry)
-            if saved.get('race_id') != race_id:
-                raise ValueError('Final result link differs from its saved record')
-            month, day_of_month = int(day[4:6]), int(day[6:])
-            heading = str(month) + '月' + str(day_of_month) + '日　決勝レース'
-            href = escape(source_link(race, saved), quote=True)
-            rows = ''.join(result_line(player) for player in saved['players'])
-            sections.append(
-                '<section><h2><a href="' + href + '" target="_blank" rel="noopener">'
-                + heading + '</a></h2><ul>' + rows + '</ul></section>'
-            )
-    html = '''<!doctype html><html lang="ja"><head>
+    """Build a page that searches dated pages on open and embeds original cards."""
+    days = sorted({str(day) for day in dates if FROM_DATE <= str(day)}, reverse=True)
+    encoded_days = json.dumps(days, ensure_ascii=False, separators=(',', ':'))
+    page = '''<!doctype html><html lang="ja"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>決勝</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#18212f;font:14px system-ui,-apple-system,sans-serif}
-header,main{max-width:760px;margin:auto;padding:16px}
-header a{color:#155eef;text-decoration:none}h1{margin:10px 0 0;font-size:22px}
-section{padding:10px 0;border-bottom:1px solid #dbe2ea}
-h2{margin:0 0 6px;font-size:16px}h2 a{color:#155eef;text-decoration:none}
-ul{list-style:none;margin:0;padding:0}li{padding:3px 0;font-variant-numeric:tabular-nums}
-</style></head><body><header><a href="/keirin-lineup2/">トップ</a><h1>決勝</h1></header>
-<main>''' + ''.join(sections) + '''</main></body></html>'''
+header,main{max-width:1180px;margin:auto;padding:16px}
+header a{color:#155eef;text-decoration:none}h1{margin:10px 0 4px;font-size:22px}
+#search-status{margin:0;color:#627086;font-size:13px}
+section{padding:12px 0;border-bottom:1px solid #dbe2ea}
+h2{margin:0 0 8px;font-size:16px}h2 a{color:#155eef;text-decoration:none}
+.race-card{display:block;width:100%;min-height:420px;border:0;background:transparent}
+@media(max-width:640px){header,main{padding:10px}h1{font-size:20px}}
+</style></head><body><header><a href="/keirin-lineup2/">トップ</a><h1>決勝</h1>
+<p id="search-status">日付ページから決勝を探してるにゃ…</p></header>
+<main id="final-list" aria-live="polite"></main>
+<script>
+const dates=__DATE_LIST__;
+const base='/keirin-lineup2/';
+const list=document.getElementById('final-list');
+const status=document.getElementById('search-status');
+function titleOf(race){return String(race.raceType||'').normalize('NFKC').replace(/\\s/g,'');}
+function isFinal(race){const title=titleOf(race);return title.endsWith('決勝')&&!title.includes('準決勝');}
+function racesFrom(html){
+ const match=html.match(/const races=(\\[[\\s\\S]*?\\]);\\s*const body=/);
+ return match?JSON.parse(match[1]):[];
+}
+function fit(frame){
+ try{
+  const doc=frame.contentDocument;
+  const resize=()=>{frame.style.height=Math.max(260,doc.documentElement.scrollHeight,doc.body.scrollHeight)+'px';};
+  resize();
+  if(window.ResizeObserver){
+   const observer=new ResizeObserver(resize);
+   observer.observe(doc.documentElement);
+   observer.observe(doc.body);
+   frame._sizeObserver=observer;
+  }
+  setTimeout(resize,300);
+  setTimeout(resize,1500);
+ }catch(_){frame.style.height='900px';}
+}
+function addCard(day,race,multiple){
+ const month=Number(day.slice(4,6)),date=Number(day.slice(6,8));
+ const url=base+'line'+day+'.html?finalRace='+encodeURIComponent(String(race.race));
+ const label=month+'月'+date+'日　決勝レース'+(multiple?'　'+race.venue+' '+race.race+'R':'');
+ const section=document.createElement('section');
+ const heading=document.createElement('h2');
+ const link=document.createElement('a');
+ link.href=url;link.target='_blank';link.rel='noopener';link.textContent=label;
+ heading.append(link);
+ const frame=document.createElement('iframe');
+ frame.className='race-card';frame.title=label+'の出走表・オッズ';
+ frame.loading='lazy';frame.src=url;frame.addEventListener('load',()=>fit(frame));
+ section.append(heading,frame);list.append(section);
+}
+async function searchFinals(){
+ let found=0;
+ for(const day of dates){
+  try{
+   const response=await fetch(base+'line'+day+'.html',{cache:'no-cache'});
+   if(!response.ok)continue;
+   const races=racesFrom(await response.text());
+   const finals=races.filter(isFinal);
+   for(const race of finals){addCard(day,race,finals.length>1);found++;}
+  }catch(_){}
+ }
+ status.textContent=found?'': '決勝が見つからなかったにゃ。';
+ if(found)status.hidden=true;
+}
+searchFinals();
+</script></body></html>'''.replace('__DATE_LIST__', encoded_days)
+    output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
-    (output / 'finals.html').write_text(html)
-    return {'href': BASE + 'finals.html', 'races': len(sections), 'saved_records_only': True}
+    (output / 'finals.html').write_text(page)
+    return {'href': BASE + 'finals.html', 'dates': len(days), 'search_on_open': True}

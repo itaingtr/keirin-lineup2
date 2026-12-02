@@ -21,7 +21,7 @@
     ensure('all-results-button', '全結果', '/keirin-lineup2/results' + date + '.html',
       date.slice(0,4) + '年' + date.slice(4,6) + '月' + date.slice(6) + '日の全出走表と全結果を開く');
     ensure('finals-button', '決勝', '/keirin-lineup2/finals.html',
-      '10月以降の保存済み決勝結果を新しい順で開く', finalsStyle);
+      '10月以降の日別ページから決勝の出走表とオッズを探して開く', finalsStyle);
   }
   new MutationObserver(changes => {
     if (changes.some(change => change.target === nav)
