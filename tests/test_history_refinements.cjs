@@ -152,17 +152,24 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
     await input.evaluate(node=>{node.blur();node.value='';});return {before,focused,after};
    }
    async function checkConditionAlignment(){
-    const values=await page.evaluate(()=>[...document.querySelectorAll('.meeting-result')]
-     .filter(result=>['1','2'].includes(result.dataset.meetingDay)).map(result=>{
-      const condition=result.querySelector('.condition-history'),rank=result.querySelector('.meeting-rank'),reason=result.querySelector('.meeting-reason');
-      if(!condition||!rank||!reason)return null;
-      const before=rank.getBoundingClientRect();condition.textContent=result.dataset.meetingDay==='1'?'5':'-2';
-      const box=condition.getBoundingClientRect(),after=rank.getBoundingClientRect(),start=reason.getBoundingClientRect();
-      const style=getComputedStyle(reason),zoom=parseFloat(getComputedStyle(document.body).zoom)||1,scale=parseFloat(document.body.style.getPropertyValue('--page-scale'))||zoom;
+    const values=await page.evaluate(()=>{
+     const candidates=[...document.querySelectorAll('.meeting-result')].map(result=>({
+      result,condition:result.querySelector('.condition-history'),rank:result.querySelector('.meeting-rank'),reason:result.querySelector('.meeting-reason')
+     })).filter(value=>value.condition&&value.rank&&value.reason);
+     const sample=candidates[0];if(!sample)return[];
+     return ['1','2'].map(day=>{
+      const originalDay=sample.result.dataset.meetingDay,originalText=sample.condition.textContent;
+      const before=sample.rank.getBoundingClientRect();
+      sample.result.dataset.meetingDay=day;sample.condition.textContent=day==='1'?'5':'-2';
+      const box=sample.condition.getBoundingClientRect(),after=sample.rank.getBoundingClientRect(),start=sample.reason.getBoundingClientRect();
+      const style=getComputedStyle(sample.reason),zoom=parseFloat(getComputedStyle(document.body).zoom)||1,scale=parseFloat(document.body.style.getPropertyValue('--page-scale'))||zoom;
       const expected=start.left+(parseFloat(style.paddingLeft)+5*parseFloat(style.fontSize))*scale;
-      return {day:result.dataset.meetingDay,text:condition.textContent,right:box.right,expected,rankBefore:[before.x,before.y],rankAfter:[after.x,after.y],color:getComputedStyle(condition).color};
-     }).filter(Boolean));
-    assert.ok(values.some(value=>value.day==='1')&&values.some(value=>value.day==='2'));
+      const value={day,text:sample.condition.textContent,right:box.right,expected,rankBefore:[before.x,before.y],rankAfter:[after.x,after.y],color:getComputedStyle(sample.condition).color};
+      sample.result.dataset.meetingDay=originalDay;sample.condition.textContent=originalText;
+      return value;
+     });
+    });
+    assert.equal(values.length,2,'A populated result row is needed for the alignment fixture');
     for(const value of values){assert.ok(Math.abs(value.right-value.expected)<.4,JSON.stringify(value));assert.deepEqual(value.rankAfter,value.rankBefore);assert.equal(value.color,'rgb(211, 47, 47)');}
     return values.length;
    }
