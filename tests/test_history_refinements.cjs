@@ -11,7 +11,7 @@ let races=parseCard(target);
 if(!races.some(r=>r.players.some(p=>p.meetingResults?.length))){target='line20261116.html';races=parseCard(target);}
 const cardDate=race=>{
  const start=String(race?.meetingStart||'');
- if(!/^\\d{8}$/.test(start))return '';
+ if(!/^\d{8}$/.test(start))return '';
  const date=new Date(Date.UTC(Number(start.slice(0,4)),Number(start.slice(4,6))-1,Number(start.slice(6))));
  date.setUTCDate(date.getUTCDate()+Math.max(1,Number(race.meetingDay)||1)-1);
  return date.toISOString().slice(0,10).replaceAll('-','');
