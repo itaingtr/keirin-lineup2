@@ -21,15 +21,18 @@ header a{color:#155eef;text-decoration:none}h1{margin:10px 0 4px;font-size:22px}
 section{padding:12px 0;border-bottom:1px solid #dbe2ea}
 h2{margin:0 0 8px;font-size:16px}h2 a{color:#155eef;text-decoration:none}
 .race-card{display:block;width:100%;min-height:420px;border:0;background:transparent}
+#load-more{display:block;margin:16px auto;padding:11px 18px;border:0;border-radius:8px;background:#155eef;color:#fff;font:inherit;cursor:pointer}
+#load-more:disabled{opacity:.6}
 @media(max-width:640px){header,main{padding:10px}h1{font-size:20px}}
 </style></head><body><header><a href="/keirin-lineup2/">トップ</a><h1>決勝</h1>
 <p id="search-status">日付ページから決勝を探してるにゃ…</p></header>
-<main id="final-list" aria-live="polite"></main>
+<main id="final-list" aria-live="polite"></main><button id="load-more" type="button" hidden>次の20件を表示するにゃ</button>
 <script>
 const dates=__DATE_LIST__;
 const base='/keirin-lineup2/';
 const list=document.getElementById('final-list');
 const status=document.getElementById('search-status');
+const moreButton=document.getElementById('load-more');
 function titleOf(race){return String(race.raceType||'').normalize('NFKC').replace(/\\s/g,'');}
 function isFinal(race){const title=titleOf(race);return title.endsWith('決勝')&&!title.includes('準決勝');}
 function racesFrom(html){
@@ -65,21 +68,50 @@ function addCard(day,race,multiple){
  frame.loading='lazy';frame.src=url;frame.addEventListener('load',()=>fit(frame));
  section.append(heading,frame);list.append(section);
 }
-async function searchFinals(){
- let found=0;
- for(const day of dates){
-  try{
-   const response=await fetch(base+'line'+day+'.html',{cache:'no-cache'});
-   if(!response.ok)continue;
-   const races=racesFrom(await response.text());
-   const finals=races.filter(isFinal);
-   for(const race of finals){addCard(day,race,finals.length>1);found++;}
-  }catch(_){}
+const BATCH_SIZE=20;
+let nextDate=0,found=0,loading=false,pending=[];
+async function loadNextBatch(){
+ if(loading)return;
+ loading=true;
+ const batchEnd=found+BATCH_SIZE;
+ moreButton.hidden=false;
+ moreButton.disabled=true;
+ moreButton.textContent='決勝を探してるにゃ…';
+ status.hidden=false;
+ status.textContent='日付ページから決勝を探してるにゃ…';
+ while(found<batchEnd&&(pending.length||nextDate<dates.length)){
+  if(!pending.length){
+   const day=dates[nextDate++];
+   try{
+    const response=await fetch(base+'line'+day+'.html',{cache:'no-cache'});
+    if(!response.ok)continue;
+    const finals=racesFrom(await response.text()).filter(isFinal);
+    pending=finals.map(race=>({day,race,multiple:finals.length>1}));
+   }catch(_){continue;}
+  }
+  if(pending.length){
+   const item=pending.shift();
+   addCard(item.day,item.race,item.multiple);
+   found++;
+  }
  }
- status.textContent=found?'': '決勝が見つからなかったにゃ。';
- if(found)status.hidden=true;
+ loading=false;
+ if(found===0&&nextDate>=dates.length&&!pending.length){
+  status.textContent='決勝が見つからなかったにゃ。';
+  moreButton.hidden=true;
+  return;
+ }
+ if(nextDate>=dates.length&&!pending.length){
+  status.textContent='全部見つけたにゃ。';
+  moreButton.hidden=true;
+  return;
+ }
+ status.hidden=true;
+ moreButton.disabled=false;
+ moreButton.textContent='次の20件を表示するにゃ';
 }
-searchFinals();
+moreButton.addEventListener('click',loadNextBatch);
+loadNextBatch();
 </script></body></html>'''.replace('__DATE_LIST__', encoded_days)
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
