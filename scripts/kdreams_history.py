@@ -43,27 +43,50 @@ def enrich_start_flags(dataset,read=fetch):
                 day,number=history['meeting_day'],history['race_number']
                 url=f'https://keirin.kdreams.jp/{slug}/racedetail/{ident["code"]}{ident["start"]}{day:02}{number:04}/?pageType=showResult'
                 if url not in cache:
-                    doc,observed=_doc_read(url,read)
-                    cache[url]=(parse_result_flags(doc,url),observed)
-                    result.setdefault('history_sources',[]).append({'provider':'kdreams','url':url,'observed_at':observed,'kind':'result_start_flags'})
+                    try:
+                        doc,observed=_doc_read(url,read)
+                        cache[url]=(parse_result_flags(doc,url),observed)
+                        result.setdefault('history_sources',[]).append({'provider':'kdreams','url':url,'observed_at':observed,'kind':'result_start_flags'})
+                    except Exception as error:
+                        # K Dreams is supplemental; its outage or changed page
+                        # must not prevent official JKA results from publishing.
+                        cache[url]=(None,None)
+                        print('K DREAMS SUPPLEMENT UNAVAILABLE; OFFICIAL RESULTS KEPT',url,
+                              type(error).__name__,str(error)[:160],flush=True)
                 rows,observed=cache[url]
+                if rows is None:
+                    history.pop('start',None)
+                    history.pop('start_source_url',None)
+                    history.pop('start_observed_at',None)
+                    continue
                 matching=[r for r in rows.values() if compact(r['name'])==compact(player['name']) and r['period']==player['period']]
-                require(len(matching)==1,'K Dreams result rider identity differs from official history')
+                if len(matching)!=1:
+                    history.pop('start',None)
+                    history.pop('start_source_url',None)
+                    history.pop('start_observed_at',None)
+                    print('K DREAMS RIDER DIFFERS; OFFICIAL RESULT KEPT',url,history.get('car_number',''),flush=True)
+                    continue
                 row=matching[0]
-                require(row['no']==history['car_number'],'K Dreams/official historical car differs')
-                # JKA supplies the immutable registration ID and H/B; K supplies
-                # the separately published S flag for that same race and rider.
-                require(history['player_id']==player['player_id'],'Official result registration ID differs')
-                if history['order']:
-                    require(row['rank']==str(history['order']),'K Dreams/official rank differs')
-                else:
-                    require(row['rank'] and row['rank'][0]==history['accident'][0],'K Dreams/official accident differs')
-                require(row['back']==history['back'],'K Dreams/official B differs')
                 official_time=history['final_half_record'] or ''
-                require(row['time']==official_time or row['time'] in ('','-','—') and official_time in ('','-','—'),
-                        'K Dreams/official individual time differs')
+                official_finish_matches=(
+                    row['rank']==str(history['order']) if history['order'] else
+                    bool(history.get('accident') and row['rank'] and row['rank'][0]==history['accident'][0]))
+                official_fields_match=(official_finish_matches
+                    and row['no']==history['car_number']
+                    and history.get('player_id')==player.get('player_id')
+                    and row['back']==history['back']
+                    and (row['time']==official_time or row['time'] in ('','-','—')
+                         and official_time in ('','-','—')))
+                if not official_fields_match:
+                    # Keep official rank, accident, B and time; omit only K's S mark.
+                    history.pop('start',None)
+                    history.pop('start_source_url',None)
+                    history.pop('start_observed_at',None)
+                    print('K DREAMS RESULT DIFFERS; OFFICIAL RESULT KEPT; S FLAG OMITTED',
+                          url,history.get('car_number',''),flush=True)
+                    continue
                 history['start']=row['start']
                 history['start_source_url']=url
                 history['start_observed_at']=observed
-    print('K DREAMS RESULT FLAGS',len(cache),'official races verified',flush=True)
+    print('K DREAMS SUPPLEMENTAL RESULT PAGES CHECKED',len(cache),'official results kept',flush=True)
     return result
