@@ -52,14 +52,19 @@ class KdreamsHistoryTests(unittest.TestCase):
         self.assertEqual((hashimoto['start'],hashimoto['home'],hashimoto['back']),(False,True,True))
         self.assertEqual(amagai['start_source_url'],K['source_url'])
 
-    def test_mismatched_race_results_and_unknown_flags_are_rejected(self):
+    def test_mismatched_race_results_keep_official_fields_and_omit_s(self):
         for markup in [result_page().replace('>S</td>','>H</td>'),result_page().replace('>S/B</th>','>別項目</th>')]:
             with self.assertRaises(ValueError):parse_result_flags(Document(markup).root,K['source_url'])
         history=self.history()['014505']
         for key,value in [('car_number',2),('order',1),('final_half_record','12.0'),('back',True)]:
             wrong=deepcopy(history);wrong[key]=value
             data={'provider':'kdreams','races':[{'source':'https://keirin.kdreams.jp/toyohashi/racedetail/4520261102030012/','players':[{'no':1,'name':'雨谷一樹','period':96,'player_id':'014505','meeting_results':[wrong]}]}]}
-            with self.assertRaises(ValueError):enrich_start_flags(data,lambda url:(Document(result_page()).root,K['observed_at']))
+            enriched=enrich_start_flags(data,lambda url:(Document(result_page()).root,K['observed_at']))
+            saved=enriched['races'][0]['players'][0]['meeting_results'][0]
+            self.assertEqual(saved[key],value)
+            self.assertNotIn('start',saved)
+            self.assertNotIn('start_source_url',saved)
+            self.assertNotIn('start_observed_at',saved)
 
 
 if __name__=='__main__':unittest.main()
