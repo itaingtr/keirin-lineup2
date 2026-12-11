@@ -152,9 +152,9 @@ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
   assert.equal(await page.locator('.race-result-error').count(),0);
   await compactNavigation('20261113');
   const known=page.locator('#race-28-7 .race-results-cell');
-  assert.match(await known.innerText(),/2車単/);assert.match(await known.innerText(),/3連単/);
-  assert.match(await known.innerText(),/2車複/);assert.match(await known.innerText(),/ワイド/);
-  assert.doesNotMatch(await known.locator('.race-result-payout-table').innerText(),/,/);
+  const payouts=known.locator('.race-result-payout-table');
+  assert.doesNotMatch(await payouts.innerText(),/2車単|3連単|2車複|ワイド|,/);
+  assert.match(await payouts.locator('.race-result-popularity').first().innerText(),/^\d+番人気$/);
   assert.ok(await known.locator('.race-result-yen[data-bet-type="quinella"][aria-label]').count()>0);
   assert.ok(await known.locator('.race-result-yen[data-bet-type="wide"][aria-label]').count()>=3);
   const resultRows=await known.locator('.race-result-table tbody > tr').count();

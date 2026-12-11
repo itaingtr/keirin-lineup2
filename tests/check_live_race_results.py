@@ -26,7 +26,8 @@ def main():
     assert len(data['rows'])==9
     assert data['rows'][0]['rank']=='1' and data['rows'][0]['no']==1 and data['rows'][0]['name']=='湊聖二'
     assert data['rows'][0]['time']=='11.8' and data['rows'][0]['reason']=='直線伸びて'
-    assert {'combination':'1-5','yen':3760} in data['payouts']['exacta']
+    exacta=next(item for item in data['payouts']['exacta'] if item['combination']=='1-5')
+    assert exacta['yen']==3760 and type(exacta['popularity']) is int and 1<=exacta['popularity']<=72
     assert {'combination':'1-5-6','yen':63040} in data['payouts']['trifecta']
     assert data['payouts']['quinella']==[{'combination':'1=5','yen':2230}]
     assert data['payouts']['wide']==[{'combination':'1=5','yen':940},{'combination':'1=6','yen':2280},{'combination':'5=6','yen':4590}]
