@@ -9,11 +9,11 @@ const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replace
 const placingTable=()=>'<table class="result_table"><tr>'+fixture.headers.map(x=>'<th>'+escape(x)+'</th>').join('')+'</tr>'+fixture.rows.map(row=>'<tr>'+row.map(c=>'<td class="'+c.class+'">'+escape(c.text)+'</td>').join('')+'</tr>').join('')+'</table>';
 const payouts='<table class="refunds_table"><tr><th rowspan="2">2車連</th><th>複</th><td><dl><dt>2=4</dt><dd>210円(1)</dd></dl></td><th rowspan="2">3連勝</th><th>複</th><td>2=4=1 500円</td></tr><tr><th>単</th><td><dl><dt>2-4</dt><dd>370円(1)</dd><dt>4-2</dt><dd>510円(2)</dd></dl></td><th>単</th><td><dl><dt>2-4-1</dt><dd>1,240円(3)</dd></dl></td></tr></table>';
 const page=body=>'<!doctype html><html><head><title>豊橋競輪 12R S級準決勝 | 2026年11月03日【楽天Kドリームス】</title><link rel="canonical" href="'+source+'"></head><body>'+body+'</body></html>';
-const races=Array.from({length:5},(_,i)=>({source:'https://keirin.kdreams.jp/tachikawa/racedetail/282026111203'+String(i+7).padStart(4,'0')+'/',venue:'立川',venueCode:'28',race:i+7,players:[{no:1,name:'湊聖二'},{no:2,name:'川越勇星'},{no:3,name:'松永将'}],groups:[[{type:'riders',riders:[2]}],[{type:'contest',riders:[1,3]}]]}));
+const races=Array.from({length:5},(_,i)=>({source:'https://keirin.kdreams.jp/tachikawa/racedetail/282026111203'+String(i+7).padStart(4,'0')+'/',venue:'立川',venueCode:'28',race:i+7,players:[{no:1,name:'湊聖二',mark:'◎'},{no:2,name:'川越勇星',mark:'△'},{no:3,name:'松永将'}],groups:[[{type:'riders',riders:[2]}],[{type:'contest',riders:[1,3]}]]}));
 function payload(race,state='results'){
  return {schema_version:1,source_url:race.source,result_url:race.source+'?pageType=showResult',race_id:String(race.race).padStart(2,'0')+'2820261114',race_date:'2026-11-14',race_number:race.race,observed_at:new Date().toISOString(),state,
   rows:state==='results'?[{rank:'2',no:2,name:'川越勇星',margin:'1/2車輪',time:'11.7',finish:'ク',shb:'S',reason:'前に続いて'},{rank:'1',no:1,name:'湊聖二',margin:'',time:'11.8',finish:'差',shb:'B',reason:'直線伸びて'},{rank:'失',no:3,name:'松永将',margin:'',time:'',finish:'',shb:'',reason:'失格'}]:[],
-  payouts:state==='pending'?{exacta:[],trifecta:[],quinella:[],wide:[]}:{exacta:[{combination:'1-2',yen:3760,popularity:3}],trifecta:[{combination:'1-2-3',yen:63040}],quinella:[{combination:'1=2',yen:800}],wide:[{combination:'3=2',yen:560},{combination:'3=1',yen:1200},{combination:'1=2',yen:600}]}};
+  payouts:state==='pending'?{exacta:[],trifecta:[],quinella:[],wide:[]}:{exacta:[{combination:'1-2',yen:3760,popularity:3}],trifecta:[{combination:'1-2-3',yen:63040,popularity:113}],quinella:[{combination:'1=2',yen:800}],wide:[{combination:'3=2',yen:560},{combination:'3=1',yen:1200},{combination:'1=2',yen:600}]}};
 }
 const rowHTML=race=>'<tr><td class="race"><a class="race-link" data-race-source="'+race.source+'" href="'+race.source+'">'+race.race+'R</a><span class="video-actions"><a class="video-link" href="https://wm.st.keirin.jp/wm-keirin28/20261114-28-03-'+String(race.race).padStart(2,'0')+'-01-00.mp4">映像</a></span></td><td class="lineup-cell"><div class="lineup"><div class="previous-controls"><button class="previous-toggle" aria-expanded="false">前回</button><div class="previous-results" hidden>前回の成績</div></div><button class="ten-toggle" aria-expanded="false">成績</button><div class="ten-results" hidden>10場所</div></div></td></tr>';
 async function boot({all=false,reply=payload,fail=false,aligned=true}={}){
@@ -39,7 +39,8 @@ async function boot({all=false,reply=payload,fail=false,aligned=true}={}){
  for(const bad of [source.replace('https:','http:'),source.replace('keirin.kdreams.jp','example.com'),source.replace('toyohashi','gifu'),source+'?to=http://localhost',source.replace('20261102','20260230'),source.replace(/0012\/$/,'0099/')])assert.throws(()=>raceIdentity(bad),bad);
  const results=parse(placingTable()+payouts);
  assert.equal(results.rows.length,7);assert.equal(results.rows[0].name,'深谷知広');assert.equal(results.rows[0].time,'11.0');assert.equal(results.rows[1].shb,'S');assert.equal(results.rows[3].shb,'B');
- assert.deepEqual(results.payouts,{exacta:[{combination:'2-4',yen:370,popularity:1},{combination:'4-2',yen:510,popularity:2}],trifecta:[{combination:'2-4-1',yen:1240}],quinella:[{combination:'2=4',yen:210}],wide:[]});
+ assert.deepEqual(results.payouts,{exacta:[{combination:'2-4',yen:370,popularity:1},{combination:'4-2',yen:510,popularity:2}],trifecta:[{combination:'2-4-1',yen:1240,popularity:3}],quinella:[{combination:'2=4',yen:210}],wide:[]});
+ assert.equal(parse(payouts.replace('1,240円(3)','1,240円(504)')).payouts.trifecta[0].popularity,504);
  assert.equal(parse('').state,'pending');assert.deepEqual(parse('').rows,[]);
  const only=parse(payouts);assert.equal(only.state,'payouts');assert.equal(only.rows.length,0);assert.equal(only.payouts.exacta.length,2);
  assert.throws(()=>parseResult(new JSDOM(page(placingTable()).replace('2026年11月03日','2026年11月04日')).window.document,source),/title/);
@@ -58,14 +59,17 @@ async function boot({all=false,reply=payload,fail=false,aligned=true}={}){
  assert.equal(panel.querySelector('tr[data-car-number="2"] .race-result-margin').title,'1/2車輪','source margin remains available');
  assert.ok(panel.querySelector('.race-result-table .race-result-car').classList.contains('c1'));
  const lineup=[...panel.querySelectorAll('.race-result-lineup-rider')];
- assert.deepEqual(lineup.map(n=>[...n.children].map(child=>child.textContent)),[['2','2'],['1','1'],['失','3']]);
- assert.deepEqual(lineup.map(n=>n.firstElementChild.classList.contains('race-result-podium')),[true,true,false]);
+ assert.deepEqual(lineup.map(n=>[...n.children].map(child=>child.textContent)),[['△','2','2'],['◎','1','1'],['','失','3']]);
+ assert.deepEqual(lineup.map(n=>n.querySelector('.race-result-lineup-rank').classList.contains('race-result-podium')),[true,true,false]);
+ assert.ok(panel.querySelector('.race-result-payout-table').nextElementSibling.classList.contains('race-result-lineup'));
+ const flags=[...panel.querySelectorAll('.race-result-shb-slots')].map(n=>[...n.children].map(child=>child.textContent));
+ assert.deepEqual(flags,[['','','B'],['S','',''],['','','']]);
  const replay=doc.querySelector('.race-result-video');assert.equal(replay.href,doc.querySelector('.video-actions .video-link').href);assert.equal(replay.target,'_self');assert.equal(replay.getAttribute('onclick'),null);
  assert.equal(panel.querySelector('.race-result-name').textContent,'湊聖二');assert.match(panel.textContent,/63040円/);assert.doesNotMatch(panel.querySelector('.race-result-payout-table').textContent,/,/);assert.match(panel.textContent,/直線伸びて/);
  const payoutRows=panel.querySelector('.race-result-payout-table').rows;
  assert.equal(payoutRows.length,2);
  assert.deepEqual(Array.from(payoutRows[0].cells,n=>n.textContent),['1-2','3760円','3番人気','800円','','']);
- assert.deepEqual(Array.from(payoutRows[1].cells,n=>n.textContent),['1-2-3','63040円','','600円','1200円','560円']);
+ assert.deepEqual(Array.from(payoutRows[1].cells,n=>n.textContent),['1-2-3','63040円','113番人気','600円','1200円','560円']);
  assert.ok([...panel.querySelectorAll('.race-result-yen')].every(n=>app.dom.window.getComputedStyle(n).textAlign==='right'));
  const style=app.dom.window.getComputedStyle(button);assert.equal(style.width,'22px');assert.equal(style.height,'12px');assert.equal(style.fontSize,'8px');
  button.click();stage='payouts';button.click();await pause();assert.equal(app.reads(),2,'reopening reads the latest result');

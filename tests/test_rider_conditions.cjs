@@ -7,7 +7,8 @@ const pause=(ms=20)=>new Promise(resolve=>setTimeout(resolve,ms));
 async function run({html,date}){
  const instances=[];
  const redAppearance=html.includes('data-rider-appearance="red"');
- const ratingColor=value=>redAppearance?'rgb(211, 47, 47)':value<0?'rgb(181, 137, 0)':'rgb(8, 125, 54)';
+ const purple=html.includes('data-race-card-layout="20261211"');
+ const ratingColor=value=>purple?'rgb(123, 44, 191)':redAppearance?'rgb(211, 47, 47)':value<0?'rgb(181, 137, 0)':'rgb(8, 125, 54)';
  const original=JSON.parse(/const races=(.*);\nconst body=/.exec(html)[1]);
  const race=original.find(r=>r.players.some(p=>p.meetingResults.length>=2))||original.find(r=>r.players.length);
  assert.ok(race,'A real saved card is required');
@@ -62,7 +63,7 @@ async function run({html,date}){
   const value=car().closest('.rider').querySelector('.condition-history[data-race-id="'+result.race_id+'"]');
   assert.equal(value.textContent,String(i?4:-1));
   assert.equal(w.getComputedStyle(value).color,ratingColor(i?4:-1));
-  if(redAppearance){assert.equal(w.getComputedStyle(value).fontSize,'8px');assert.equal(w.getComputedStyle(value).fontWeight,'400');}
+  if(redAppearance){assert.equal(w.getComputedStyle(value).fontSize,'8px');assert.equal(w.getComputedStyle(value).fontWeight,purple?'850':'400');}
   assert.ok(value.closest('.meeting-order-line').querySelector('.meeting-rank'));
  }
  car().click();await pause();assert.equal(store.inserts.length,0);assert.equal(store.logins,1);assert.equal(today().textContent,'3');
@@ -101,10 +102,10 @@ async function run({html,date}){
  for(const value of [1,2,3,4,5,-2,-1,0,1]){
   reopenedCar.click();assert.equal(reopenedValue().textContent,value?String(value):'');
   if(value)assert.equal(reopened.window.getComputedStyle(reopenedValue()).color,ratingColor(value));
-  if(redAppearance){assert.equal(reopened.window.getComputedStyle(reopenedValue()).fontSize,'8px');assert.equal(reopened.window.getComputedStyle(reopenedValue()).fontWeight,'400');}
+  if(redAppearance){assert.equal(reopened.window.getComputedStyle(reopenedValue()).fontSize,'8px');assert.equal(reopened.window.getComputedStyle(reopenedValue()).fontWeight,purple?'850':'400');}
  }
  await pause(720);assert.equal(store.inserts.at(-1).body,'1');
- if(redAppearance){assert.match(reopened.window.document.querySelector('.condition-note').textContent,/調子の数字は赤/);}
+ if(redAppearance){assert.match(reopened.window.document.querySelector('.condition-note').textContent,purple?/調子の数字は紫/:/調子の数字は赤/);}
  reopened.window.close();
  assert.equal(store.inserts.length,4);assert.equal(store.posts.find(p=>p.id==='comment').body,'普通のコメント');
  assert.equal(store.posts.find(p=>p.id==='old-3').body,'3');

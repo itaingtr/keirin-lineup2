@@ -36,6 +36,7 @@ body[data-lineup-fit="nine-centered-20261122"] .table-wrap .exacta-line-separato
 body[data-lineup-fit="nine-centered-20261122"] .table-wrap .exacta-line-separator::before{content:"";display:block;width:3px;height:3px;border-radius:50%;background:currentColor}
 
 /* The card and exacta headings share the same per-race number colors. */
+body[data-race-card-layout="20261211"] .table-wrap [data-race-metric-rank]{font-weight:850}
 body[data-race-card-layout="20261211"] .table-wrap [data-race-metric-rank="1"]{color:#c51628}
 body[data-race-card-layout="20261211"] .table-wrap [data-race-metric-rank="2"]{color:#155eef}
 body[data-race-card-layout="20261211"] .table-wrap [data-race-metric-rank="3"]{color:#177242}

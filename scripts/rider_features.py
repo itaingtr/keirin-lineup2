@@ -17,6 +17,12 @@ APPEARANCE_STYLE = '''<style id="rider-appearance-style">
 .table-wrap .contest-pair::before,.table-wrap .contest-pair::after{top:27px}
 .table-wrap .lineup-odds-visible .contest-pair::before,.table-wrap .lineup-odds-visible .contest-pair::after{top:62px}
 </style>'''
+PURPLE_CONDITION_STYLE = '''<style id="purple-condition-style">
+body[data-race-card-layout="20261211"] .lineup .condition-history,
+body[data-race-card-layout="20261211"] .lineup .condition-today,
+body[data-race-card-layout="20261211"] .condition-note strong,
+body[data-race-card-layout="20261211"] .condition-message:not(.is-error){color:#7b2cbf;font-weight:850}
+</style>'''
 
 
 def rider_appearance(page):
@@ -73,4 +79,7 @@ function liveUrl(r){return 'https://keirin.kdreams.jp/stadium/live/?'+new URLSea
     page=page.replace('</head>','<link rel="stylesheet" href="/keirin-lineup2/rider-condition.css?v=20261102-original-lineup"></head>',1)
     page=page.replace('</body>','<script src="/keirin-lineup2/rider-condition.js?v=20261102-signed" defer></script></body>',1)
     if day>=APPEARANCE_CUTOVER:page=rider_appearance(page)
+    if day>='20261211':
+        page=page.replace('</head>',PURPLE_CONDITION_STYLE+'</head>',1)
+        page=page.replace('rider-condition.js?v=20261103-appearance','rider-condition.js?v=20261211-purple')
     return page,races

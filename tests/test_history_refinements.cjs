@@ -169,7 +169,7 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
       const flagSlots=[...order.querySelectorAll('.meeting-back')].map(flag=>[flag.textContent,getComputedStyle(flag).gridColumnStart]);
       const value={
        day,right:box.right,expected,rankBefore:[before.x,before.y],rankAfter:[after.x,after.y],
-       color:getComputedStyle(sample.condition).color,
+       color:getComputedStyle(sample.condition).color,weight:getComputedStyle(sample.condition).fontWeight,
        fixed:document.body.dataset.raceCardLayout==='20261211',
        conditionLeft:box.left,orderRight:orderBox.right,rankSlot:getComputedStyle(sample.rank).gridColumnStart,
        orderColumns:getComputedStyle(order).gridTemplateColumns,flagSlots,
@@ -187,7 +187,8 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
       for(const [flag,slot] of value.flagSlots)assert.equal(slot,{S:'1',H:'3',B:'4'}[flag]);
      }else assert.ok(Math.abs(value.right-value.expected)<.4,JSON.stringify(value));
      assert.deepEqual(value.rankAfter,value.rankBefore);
-     assert.equal(value.color,'rgb(211, 47, 47)');
+     assert.equal(value.color,value.fixed?'rgb(123, 44, 191)':'rgb(211, 47, 47)');
+     if(value.fixed)assert.equal(value.weight,'850');
     }
     return values.length;
    }

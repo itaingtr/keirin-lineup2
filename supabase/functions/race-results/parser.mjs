@@ -57,7 +57,7 @@ function payoutItems(cell, type) {
   const unordered = type === 'quinella' || type === 'wide';
   const add = (combination, value) => {
     combination = compact(combination).replace(/[‐‑‒–—−ー－→]/g,'-');
-    const amount = compact(value).match(/([0-9][0-9,]*)円(?:\(([0-9]{1,2})(?:番人気)?\)|([0-9]{1,2})番人気)?/);
+    const amount = compact(value).match(/([0-9][0-9,]*)円(?:\(([0-9]{1,3})(?:番人気)?\)|([0-9]{1,3})番人気)?/);
     if (!amount) return;
     const pattern = count === 3 ? /^[1-9]-[1-9]-[1-9]$/
       : unordered ? /^[1-9][=-][1-9]$/ : /^[1-9]-[1-9]$/;
@@ -67,7 +67,8 @@ function payoutItems(cell, type) {
     require(Number.isSafeInteger(yen) && yen > 0 && yen <= 1_000_000_000, 'Invalid payout');
     if (!output.some(item => item.combination === combination && item.yen === yen)) {
       const popularity = Number(amount[2] || amount[3]);
-      output.push(type === 'exacta' && popularity >= 1 && popularity <= 72 ? {combination,yen,popularity} : {combination,yen});
+      const limit = type === 'trifecta' ? 504 : type === 'exacta' ? 72 : 0;
+      output.push(popularity >= 1 && popularity <= limit ? {combination,yen,popularity} : {combination,yen});
     }
   };
   for (const dt of cell.querySelectorAll('dt')) {
@@ -82,7 +83,7 @@ function payoutItems(cell, type) {
     const separator = unordered ? '[-=‐‑‒–—−ー－→]' : '[-‐‑‒–—−ー－→]';
     const pair = '[1-9]'+separator+'[1-9]';
     const combination = count === 3 ? pair+separator+'[1-9]' : pair;
-    const pattern = new RegExp('(?<![1-9=‐‑‒–—−ー－→-])('+combination+'|特払い?|全?返還)([0-9][0-9,]*円(?:\\([0-9]{1,2}(?:番人気)?\\)|[0-9]{1,2}番人気)?)','g');
+    const pattern = new RegExp('(?<![1-9=‐‑‒–—−ー－→-])('+combination+'|特払い?|全?返還)([0-9][0-9,]*円(?:\\([0-9]{1,3}(?:番人気)?\\)|[0-9]{1,3}番人気)?)','g');
     for (const match of raw.matchAll(pattern)) add(match[1],match[2]);
   }
   return output;

@@ -75,6 +75,11 @@
       for (const [field] of columns) {
         const cell = element('td','race-result-'+field);
         if (field === 'no') cell.append(element('span','race-result-car c'+result.no,String(result.no)));
+        else if (field === 'shb' && compactResults) {
+          const slots = element('span','race-result-shb-slots');
+          for (const flag of 'SHB') slots.append(element('span','',result.shb.includes(flag) ? flag : ''));
+          cell.append(slots);
+        }
         else if (field === 'margin') {
           cell.textContent = result.margin.normalize('NFKC').replace(/\s+/g,'').replace(/車身(?:差)?/g,'B').replace(/車輪(?:差)?/g,'W').replace(/タイヤ(?:差)?/g,'ﾀｲﾔ');
           cell.title = result.margin;
@@ -88,8 +93,9 @@
   function resultLineup(race, rows) {
     const lineup = element('div','race-result-lineup');
     lineup.setAttribute('role','group');
-    lineup.setAttribute('aria-label','並び順の車番と着順');
+    lineup.setAttribute('aria-label','並び順の予想印と着順と車番');
     const ranks = new Map(rows.map(row => [row.no,row.rank]));
+    const marks = new Map(race.players.map(player => [player.no,player.mark || '']));
     for (const line of race.groups) {
       const group = element('div','race-result-line');
       for (const unit of line) {
@@ -103,7 +109,8 @@
           const rank = ranks.get(number) || '';
           const placing = element('span','race-result-lineup-rank',rank);
           if (/^[123]$/.test(rank)) placing.classList.add('race-result-podium');
-          rider.append(placing,element('span','race-result-car c'+number,String(number)));
+          rider.append(element('span','race-result-lineup-mark',marks.get(number) || ''),
+            placing,element('span','race-result-car c'+number,String(number)));
           (contest || group).append(rider);
         }
       }
@@ -170,7 +177,7 @@
         row.dataset.payoutBand = first;
         const item = payments[first][index];
         const popularity = item?.popularity;
-        const popular = first === 'exacta' && Number.isInteger(popularity) && popularity >= 1 && popularity <= 72;
+        const popular = Number.isInteger(popularity) && popularity >= 1 && popularity <= (first === 'exacta' ? 72 : 504);
         row.append(element('td','race-result-combination',item?.combination || ''),amount(first,item),
           element('td','race-result-popularity',popular ? popularity+'番人気' : ''));
         for (let slot=0;slot<3;slot++) {
@@ -193,11 +200,7 @@
     if (value.value) {
       const payload = value.value;
       panel.title = '楽天Kドリームス '+payload.observed_at;
-      if (payload.rows.length) {
-        const race = current.get(source);
-        if (compactResults && race.groups?.length) panel.append(resultLineup(race,payload.rows));
-        panel.append(resultTable(payload));
-      }
+      if (payload.rows.length) panel.append(resultTable(payload));
       if (compactResults || document.body.dataset.resultPayouts === 'aligned-20261122') {
         const payouts = compactResults ? compactPayoutTable(payload.payouts) : payoutTable(payload.payouts);
         if (payouts) panel.append(payouts);
@@ -211,6 +214,8 @@
           }
         }
       }
+      const race = current.get(source);
+      if (compactResults && payload.rows.length && race.groups?.length) panel.append(resultLineup(race,payload.rows));
       if (payload.state === 'pending') panel.append(element('span','race-result-pending','未定にゃ！'));
     } else if (!value.error) panel.append(element('span','race-result-loading','読み込み中にゃ…'));
     if (value.error) panel.append(element('span','race-result-error','結果を取得できなかったにゃ。もう一度「結果」を押してにゃ。'));

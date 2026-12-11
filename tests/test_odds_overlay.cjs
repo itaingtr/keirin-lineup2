@@ -11,7 +11,8 @@ const pause=()=>new Promise(resolve=>setTimeout(resolve,30));
 (async()=>{
  let current=feed(),fail=false,loads=0;
  const errors=[];
- const dom=new JSDOM('<!doctype html><body data-race-card-layout="20261211" data-odds-overlay="up-20261116" data-auto-odds="true" data-contest-odds="true" data-all-results-date="'+day.replaceAll('-','')+'"><table><tbody id="rows" data-initial-odds data-odds-primary="number">'+markup+'</tbody></table><script>const races='+JSON.stringify(races)+';</script></body>',{
+ const style=fs.readFileSync(path.join(directory,'odds-overlay.css'),'utf8');
+ const dom=new JSDOM('<!doctype html><style>'+style+'</style><body data-race-card-layout="20261211" data-odds-overlay="up-20261116" data-auto-odds="true" data-contest-odds="true" data-all-results-date="'+day.replaceAll('-','')+'"><div class="table-wrap"><table><tbody id="rows" data-initial-odds data-odds-primary="number">'+markup+'</tbody></table></div><script>const races='+JSON.stringify(races)+';</script></body>',{
   url:'https://itaingtr.github.io/keirin-lineup2/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){
    w.fetch=async input=>{
     if(String(input).includes('odds-config.json'))return {ok:true,json:async()=>({endpoint:'https://example.test/latest.json'})};
@@ -55,12 +56,17 @@ const pause=()=>new Promise(resolve=>setTimeout(resolve,30));
   assert.equal(loads,1);
   assert.deepEqual([...rows[0].querySelectorAll('.rider .score')].map(node=>node.dataset.raceMetricRank),['1','2','3']);
   assert.deepEqual([...rows[0].querySelectorAll('.rider-win-odds')].map(node=>node.dataset.raceMetricRank),['3','1','2']);
+  const assertBoldRanks=container=>{
+   for(const node of container.querySelectorAll('[data-race-metric-rank]'))assert.equal(w.getComputedStyle(node).fontWeight,'850');
+  };
+  assertBoldRanks(rows[0]);
   assert.equal(rows[0].querySelector('.odds-toggle').hidden,true);
   assert.equal(band(rows[0]).getAttribute('role'),'button');
   band(rows[0]).click();await pause();
   assert.equal(loads,1,'Opening reuses the confirmed initial feed');
   assert.equal(panel(rows[0]).hidden,false);assert.equal(rows[0].classList.contains('odds-open'),true);
   axes(rows[0],[3,1,2]);
+  assertBoldRanks(panel(rows[0]));
   const control=refresh(rows[0]);
   assert.equal(control.closest('th'),panel(rows[0]).querySelector('.exacta-matrix').tHead.rows[0].cells[0]);
   assert.equal(panel(rows[0]).querySelector('.exacta-name-row'),null);

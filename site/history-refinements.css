@@ -78,6 +78,9 @@ body[data-race-card-layout="20261211"] .lineup .meeting-order-line .condition-hi
   line-height:9px;
   text-align:left;
 }
+body[data-race-card-layout="20261211"] .lineup .meeting-time-value{
+  margin-left:calc(var(--history-inset) + 1ch);
+}
 @media(max-width:640px){
 body[data-history-refinements="20261116"]:not([data-page-scale="fixed-canvas-20261123"]){width:calc(100vw / var(--lineup-zoom,1.2544));zoom:var(--lineup-zoom,1.2544)}
 body[data-history-refinements="20261116"] .lineup{--line-gap:calc(19px - 1ch)}
