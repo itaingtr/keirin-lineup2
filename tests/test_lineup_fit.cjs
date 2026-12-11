@@ -103,12 +103,25 @@ async function geometry(page,width){
    }
    const band=page.locator('#rows > tr').first().locator('.rider-odds').first();
    await band.evaluate(node=>node.click());await page.waitForSelector('.odds-cell:not([hidden]) .exacta-matrix');await page.waitForFunction(()=>!document.documentElement.dataset.oddsLayoutChange);await geometry(page,width);
+   if(html.includes('data-race-card-layout="20261212"')){
+    const misalignment=await page.locator('#rows > tr').first().evaluate(row=>{
+     const center=node=>{const box=node.getBoundingClientRect();return box.left+box.width/2;};
+     const cars=new Map([...row.querySelectorAll('.lineup .car')].map(node=>[node.textContent,center(node)]));
+     return [...row.querySelectorAll('.exacta-column-rider .exacta-number')].map(node=>center(node)-cars.get(node.textContent));
+    });
+    assert.ok(misalignment.length&&misalignment.every(delta=>Math.abs(delta)<.6),JSON.stringify({width,mode,misalignment}));
+   }
    await band.evaluate(node=>node.click());await page.waitForFunction(()=>!document.documentElement.dataset.oddsLayoutChange);await geometry(page,width);
    await page.locator('.race-result-toggle').first().evaluate(node=>node.click());await page.waitForSelector('.race-result-table');
-   const controlAlignment=await page.locator('#rows > tr').first().evaluate(row=>({
-    result:row.querySelector('.race-result-toggle').getBoundingClientRect().left,
-    previous:row.querySelector('.previous-toggle').getBoundingClientRect().left}));
-   assert.ok(Math.abs(controlAlignment.result-controlAlignment.previous)<.5,JSON.stringify(controlAlignment));
+   const controlAlignment=await page.locator('#rows > tr').first().evaluate(row=>{
+    const box=selector=>row.querySelector(selector).getBoundingClientRect();
+    const center=selector=>box(selector).left+box(selector).width/2;
+    const centered=document.body.dataset.raceCardLayout==='20261212';
+    return {result:box('.race-result-toggle').left,
+     first:centered?box('.lineup .rider').left:box('.previous-toggle').left,
+     buttonOffset:centered?center('.previous-toggle')-center('.lineup .rider'):0};
+   });
+   assert.ok(Math.abs(controlAlignment.result-controlAlignment.first)<.5&&Math.abs(controlAlignment.buttonOffset)<.5,JSON.stringify(controlAlignment));
 
    const packed=await page.locator('.race-result-table').first().evaluate(table=>{
     const row=table.tBodies[0].rows[0],box=key=>row.querySelector('.race-result-'+key).getBoundingClientRect(),range=key=>{const r=document.createRange();r.selectNodeContents(row.querySelector('.race-result-'+key));return r.getBoundingClientRect();};

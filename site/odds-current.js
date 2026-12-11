@@ -4,7 +4,7 @@
   const root = document.getElementById('rows');
   if (!root) return;
   const autoOdds = document.body.dataset.autoOdds === 'true';
-  const rankColors = document.body.dataset.raceCardLayout === '20261211';
+  const rankColors = Boolean(document.body.dataset.raceCardLayout);
   const openPanels = new WeakMap();
   let savedPayload = null, savedRequest = null, lastFeedAttempt = 0;
   let configPromise;

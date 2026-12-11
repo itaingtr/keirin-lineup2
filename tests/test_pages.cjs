@@ -12,7 +12,8 @@ const media=JSON.parse(fs.readFileSync(path.join(publicDir,'data',day,'media.jso
 const usesRakuten=day>='20261030';
 const usesConditions=day>='20261102';
 const usesRiderAppearance=day>='20261103';
-const purpleConditions=html.includes('data-race-card-layout="20261211"');
+const profilesOpen=html.includes('data-race-card-layout="20261212"');
+const purpleConditions=profilesOpen||html.includes('data-race-card-layout="20261211"');
 const usesCompact=html.includes('data-history-layout="compact-20261113"');
 const usesDirect=html.includes('data-replay-links="mp4"');
 const directUrl=(code,date,grade,race)=>'https://wm.st.keirin.jp/wm-keirin'+code+'/'+date+'-'+code+'-'+String(grade).padStart(2,'0')+'-'+String(race).padStart(2,'0')+'-01-00.mp4';
@@ -164,14 +165,15 @@ const activeWindows=[];
        const profile=period.nextElementSibling;assert.ok(profile.classList.contains('rider-profile'));
        assert.equal(profile.nextElementSibling,usesCompact?rider.querySelector('.stats'):s);
        const saved=riderDetails.races.find(r=>r.source_url===race.source).players.find(p=>p.no===player.no);
-       assert.equal(period.type,'button');assert.equal(period.getAttribute('aria-expanded'),'false');assert.equal(profile.hidden,true);
+       assert.equal(period.type,'button');assert.equal(period.getAttribute('aria-expanded'),String(profilesOpen));assert.equal(profile.hidden,!profilesOpen);
+       assert.equal(profile.firstElementChild.classList.contains(profilesOpen?'rider-age':'rider-prefecture'),true);
        assert.equal(profile.querySelector('.rider-prefecture').textContent,Array.from(saved.prefecture).slice(0,2).join(''));assert.equal(profile.querySelector('.rider-age').textContent,String(saved.age));
-       period.click();assert.equal(profile.hidden,false);assert.ok(row.classList.contains('rider-details-open'));
+       period.click();assert.equal(profile.hidden,profilesOpen);assert.equal(row.classList.contains('rider-details-open'),!profilesOpen);
        const members=[...row.querySelectorAll('.period-toggle')];
-       for(const button of members){assert.equal(button.getAttribute('aria-expanded'),'true');assert.equal(doc.getElementById(button.getAttribute('aria-controls')).hidden,false);}
+       for(const button of members){assert.equal(button.getAttribute('aria-expanded'),String(!profilesOpen));assert.equal(doc.getElementById(button.getAttribute('aria-controls')).hidden,profilesOpen);}
        const other=members[(members.indexOf(period)+1)%members.length];other.click();
-       for(const button of members){assert.equal(button.getAttribute('aria-expanded'),'false');assert.equal(doc.getElementById(button.getAttribute('aria-controls')).hidden,true);}
-       assert.equal(profile.hidden,true);assert.equal(row.classList.contains('rider-details-open'),false);
+       for(const button of members){assert.equal(button.getAttribute('aria-expanded'),String(profilesOpen));assert.equal(doc.getElementById(button.getAttribute('aria-controls')).hidden,!profilesOpen);}
+       assert.equal(profile.hidden,!profilesOpen);assert.equal(row.classList.contains('rider-details-open'),profilesOpen);
       }else assert.equal(period.nextElementSibling,usesCompact?rider.querySelector('.stats'):s);
       if(usesCompact){assert.equal(s.previousElementSibling,rider.querySelector('.score'));assert.equal(s.nextElementSibling,car);}
       else assert.ok(s.nextElementSibling.classList.contains('stats'));

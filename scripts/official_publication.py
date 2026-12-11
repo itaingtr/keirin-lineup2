@@ -75,15 +75,28 @@ def card_fingerprint(card):
 
 
 def reuse_results(dataset,card,races):
-    """Keep checked current-meeting results until the later history job."""
-    old={(r['source'],p['no'],p['name'],str(p['period']),p.get('playerId')):p for r in races for p in r['players']}
+    """Keep checked days until a fresh result for that rider and day arrives."""
+    def key(race, player, player_id):
+        race_id = identity(race['source'])
+        return (race_id['code'], race_id['start'], race_id['date'],
+                player_id, player['name'], str(player['period']))
+    old={key(r,p,p.get('playerId')):p['meetingResults']
+         for r in races for p in r['players'] if p.get('playerId') and p.get('meetingResults')}
     used=False
     for race in dataset['races']:
         for p in race['players']:
-            previous=old.get((race['source'],p['no'],p['name'],str(p['period']),p.get('player_id')))
-            if previous and previous.get('meetingResults'):
-                p['meeting_results']=deepcopy(previous['meetingResults']);used=True
-    if used:dataset.setdefault('history_sources',[]).extend(deepcopy(card.get('history_sources',[])))
+            previous=old.get(key(race,p,p.get('player_id')), [])
+            fresh=p.get('meeting_results', [])
+            fresh_days={record['meeting_day'] for record in fresh}
+            missing=[record for record in previous if record['meeting_day'] not in fresh_days]
+            if missing:
+                p['meeting_results']=sorted([*deepcopy(missing), *fresh], key=lambda record: record['meeting_day'])
+                used=True
+    if used:
+        sources=dataset.setdefault('history_sources',[])
+        for source in card.get('history_sources',[]):
+            if source not in sources:
+                sources.append(deepcopy(source))
     return dataset
 
 
@@ -254,7 +267,7 @@ def main():
         from kdreams_provider import collect_cards
         try:
             dataset=collect_cards(collection_date.isoformat())
-            if mode=='history':dataset=enrich_start_flags(enrich_cards(dataset))
+            if mode=='history':dataset=reuse_results(enrich_start_flags(enrich_cards(dataset)),card,races)
             else:dataset=reuse_results(enrich_cards(dataset,include_history=False),card,races)
             names = git('ls-tree', '--name-only', ref + ':fallback/cards').splitlines()
             candidate, candidate_races = build_card(dataset, datetime.now(timezone.utc).isoformat(),

@@ -184,7 +184,7 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
       const value={
        day,right:box.right,expected,rankBefore:[before.x,before.y],rankAfter:[after.x,after.y],
        color:getComputedStyle(sample.condition).color,weight:getComputedStyle(sample.condition).fontWeight,
-       fixed:document.body.dataset.raceCardLayout==='20261211',
+       fixed:Boolean(document.body.dataset.raceCardLayout),
        conditionLeft:box.left,orderRight:orderBox.right,rankSlot:getComputedStyle(sample.rank).gridColumnStart,
        orderColumns:getComputedStyle(order).gridTemplateColumns,flagSlots,
       };
@@ -397,7 +397,7 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
    await checkControls();
    const geometry=await page.locator('#rows > tr').first().evaluate(row=>{
     const riders=[...row.querySelectorAll('.rider')];
-    const fixed= document.body.dataset.raceCardLayout==='20261211';
+    const fixed= Boolean(document.body.dataset.raceCardLayout);
     const left=node=>node?.getBoundingClientRect().left;
     const center=node=>{const box=node?.getBoundingClientRect();return box&&box.left+box.width/2;};
     return riders.map(r=>{

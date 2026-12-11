@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
-from official_publication import build_card, can_replace, main, stage_card, card_fingerprint
+from official_publication import build_card, can_replace, main, stage_card, card_fingerprint, reuse_results
 from test_kdreams_provider import URL, STAMP, MEETING, card
 from kdreams_provider import parse_card
 from source_http import Document
@@ -23,6 +23,21 @@ def dataset():
 
 
 class OfficialPublicationTests(unittest.TestCase):
+    def test_history_refresh_retains_cached_day_when_another_day_is_refreshed(self):
+        fresh = dataset()
+        race = fresh['races'][0]
+        player = race['players'][0]
+        player['player_id'] = '015101'
+        player['meeting_results'] = [{'meeting_day': 2, 'order': 5}]
+        saved = deepcopy(player)
+        saved['no'] = 9
+        saved['playerId'] = saved.pop('player_id')
+        saved['meetingResults'] = [{'meeting_day': 1, 'order': 2}, {'meeting_day': 2, 'order': 4}]
+        reuse_results(fresh, {}, [{'source': race['source'], 'players': [saved]}])
+        self.assertEqual(player['meeting_results'], [
+            {'meeting_day': 1, 'order': 2}, {'meeting_day': 2, 'order': 5},
+        ])
+
     def test_authorized_hourly_refresh_updates_today_but_never_an_archive_or_regresses(self):
         now=datetime.fromisoformat('2026-11-09T05:47:00+00:00')
         self.assertTrue(can_replace(date(2026,11,9),now,'2026-11-09',refresh_card=True))

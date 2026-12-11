@@ -5,6 +5,9 @@
   if (!root || document.body.dataset.oddsOverlay !== 'up-20261116') return;
   const states = new WeakMap();
   const pending = new Set();
+  const layout = document.body.dataset.raceCardLayout === '20261212';
+  const all = layout && document.body.dataset.raceResultsAll === 'true'
+    && new URLSearchParams(location.search).get('view') === 'all';
   const clock = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   let queued = false, finishing = false;
 
@@ -96,6 +99,7 @@
       if (!state.panel.contains(state.refresh)) state.panel.prepend(state.refresh);
       return;
     }
+    if (layout) alignColumns(state, table);
     decorateLineSeparators(table);
     // Use the empty corner above the second-place labels. Every name keeps
     // its original, centered position directly beneath its car number.
@@ -121,6 +125,33 @@
     attribute(time, 'data-stale', String(stale));
     attribute(time, 'title', state.status.textContent);
     attribute(state.refresh, 'title', stale ? state.status.textContent : '二車単オッズを更新するにゃ');
+  }
+
+  function alignColumns({row, panel}, table) {
+    const lineup = row.querySelector('.lineup');
+    const riders = new Map([...lineup.querySelectorAll('.rider')].map(rider =>
+      [rider.querySelector('.car')?.textContent, rider]));
+    const headers = [...table.tHead.rows[0].cells].slice(1, -1);
+    const rects = headers.map(cell => riders.get(cell.querySelector('.exacta-number')?.textContent)?.getBoundingClientRect());
+    if (!rects.length || rects.some(rect => !rect?.width)) return;
+    const panelRect = panel.getBoundingClientRect();
+    const first = rects[0], last = rects.at(-1);
+    const scale = first.width / riders.get(headers[0].querySelector('.exacta-number').textContent).offsetWidth;
+    const bounds = row.closest('#page-canvas')?.getBoundingClientRect() || row.getBoundingClientRect();
+    const leading = Math.min(18, Math.max(10, (first.left - bounds.left) / scale));
+    const trailing = Math.min(18, Math.max(10, (bounds.right - last.right) / scale));
+    const width = leading + (last.right - first.left) / scale + trailing;
+    const figure = table.closest('.odds-comparison-view');
+    const columns = [...table.querySelectorAll('col')];
+    figure.style.setProperty('--exacta-width', width + 'px');
+    figure.style.marginLeft = ((first.left - panelRect.left) / scale - leading) + 'px';
+    columns[0].style.width = leading + 'px';
+    columns.at(-1).style.width = trailing + 'px';
+    rects.forEach((rect, index) => {
+      const gap = index ? (rect.left - rects[index - 1].right) / scale : 0;
+      columns[index + 1].style.width = (rect.width / scale + gap) + 'px';
+      for (const row of table.rows) row.cells[index + 1].style.paddingLeft = (1 + gap) + 'px';
+    });
   }
 
   function decorateLineSeparators(table) {
@@ -182,6 +213,12 @@
     for (const row of root.children) {
       const state = prepare(row);
       if (!state) continue;
+      if (all && !state.autoOpened) {
+        state.autoOpened = true;
+        state.autoOpening = true;
+        if (state.panel.hidden) state.button.click();
+        state.autoOpening = false;
+      }
       decorate(state);
       synchronize(state);
       preserveFocus(state);
@@ -198,7 +235,7 @@
   root.addEventListener('click', event => {
     if (!event.target.closest('.odds-toggle,.odds-refresh')) return;
     const state = prepare(event.target.closest('#rows > tr'));
-    if (state) begin(state);
+    if (state && !state.autoOpening) begin(state);
   }, true);
   root.addEventListener('click', event => {
     const band = event.target.closest('.lineup .rider-odds');
@@ -228,7 +265,10 @@
     }
   }
   window.addEventListener('scroll', rememberScroll, {passive:true});
-  window.addEventListener('resize', rememberScroll, {passive:true});
+  window.addEventListener('resize', () => {
+    rememberScroll();
+    if (layout) schedule();
+  }, {passive:true});
   window.visualViewport?.addEventListener('scroll', rememberScroll, {passive:true});
   new MutationObserver(schedule).observe(root, {childList:true,subtree:true,attributes:true,attributeFilter:['hidden','aria-busy','disabled']});
   update();

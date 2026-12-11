@@ -18,11 +18,14 @@ APPEARANCE_STYLE = '''<style id="rider-appearance-style">
 .table-wrap .lineup-odds-visible .contest-pair::before,.table-wrap .lineup-odds-visible .contest-pair::after{top:62px}
 </style>'''
 PURPLE_CONDITION_STYLE = '''<style id="purple-condition-style">
-body[data-race-card-layout="20261211"] .lineup .condition-history,
-body[data-race-card-layout="20261211"] .lineup .condition-today,
-body[data-race-card-layout="20261211"] .lineup .previous-condition,
-body[data-race-card-layout="20261211"] .condition-note strong,
-body[data-race-card-layout="20261211"] .condition-message:not(.is-error){color:#7b2cbf;font-weight:850}
+body[data-race-card-layout] .lineup .condition-history,
+body[data-race-card-layout] .lineup .condition-today,
+body[data-race-card-layout] .lineup .previous-condition,
+body[data-race-card-layout] .condition-note strong,
+body[data-race-card-layout] .condition-message:not(.is-error){color:#7b2cbf;font-weight:850}
+body[data-race-card-layout="20261212"] .lineup :is(.condition-history,.condition-today,.previous-condition).is-positive,
+body[data-race-card-layout="20261212"] .condition-message.is-positive:not(.is-error),
+body[data-race-card-layout="20261212"] .condition-note strong:not(.condition-negative){color:#c72e78}
 </style>'''
 
 
@@ -82,5 +85,5 @@ function liveUrl(r){return 'https://keirin.kdreams.jp/stadium/live/?'+new URLSea
     if day>=APPEARANCE_CUTOVER:page=rider_appearance(page)
     if day>='20261211':
         page=page.replace('</head>',PURPLE_CONDITION_STYLE+'</head>',1)
-        page=page.replace('rider-condition.js?v=20261103-appearance','rider-condition.js?v=20261211-purple')
+        page=page.replace('rider-condition.js?v=20261103-appearance','rider-condition.js?v='+('20261212-pink' if day>='20261212' else '20261211-purple'))
     return page,races

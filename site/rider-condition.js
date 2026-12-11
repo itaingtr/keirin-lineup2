@@ -18,7 +18,8 @@
 
   const note = document.createElement('p');
   note.className = 'condition-note';
-  const appearance = document.body.dataset.raceCardLayout === '20261211' ? '調子の数字は紫。' :
+  const appearance = document.body.dataset.raceCardLayout === '20261212' ? 'プラスはピンク。' :
+    document.body.dataset.raceCardLayout === '20261211' ? '調子の数字は紫。' :
     document.body.dataset.riderAppearance === 'red' ? '調子の数字は赤。' : 'プラスは緑、マイナスは黄色。';
   note.append('車番を押すと調子が ', Object.assign(document.createElement('strong'), {textContent: '1 → 2 → 3 → 4 → 5'}), ' → ', Object.assign(document.createElement('strong'), {className: 'condition-negative', textContent: '-2 → -1'}), ' → 0 → 1。' + appearance + '0は当日も翌日以降も空欄にゃ。数字は皆で共有するにゃ。');
   const status = document.createElement('span');
@@ -49,6 +50,7 @@
     status.textContent = text;
     status.classList.toggle('is-error', error);
     status.classList.toggle('is-negative', !error && value < 0);
+    status.classList.toggle('is-positive', !error && value > 0);
   }
 
   function paint() {
@@ -60,6 +62,7 @@
       element.title = visible ? '調子 ' + value + '（-2〜5）' : '未表示';
       element.setAttribute('aria-label', visible ? '調子 ' + value + '（-2〜5）' : '調子は未表示');
       element.classList.toggle('is-negative', visible && value < 0);
+      element.classList.toggle('is-positive', visible && value > 0);
       element.classList.toggle('is-saving', drafts.has(key));
     }
     for (const car of root.querySelectorAll('.condition-car')) {

@@ -9,7 +9,7 @@
   let scheduled = false, fittedWidth = 0, referenceWidth = 0, pageCanvas = null, pageCanvasObserver = null;
   const centered = document.body.dataset.lineupFit === 'nine-centered-20261122';
   const fixedCanvas = document.body.dataset.pageScale === 'fixed-canvas-20261123';
-  const fixedMeetingOrder = document.body.dataset.raceCardLayout === '20261211';
+  const fixedMeetingOrder = Boolean(document.body.dataset.raceCardLayout);
   const PAGE_CANVAS_WIDTH = 358;
   const legacyIOSZoom = !fixedCanvas && (() => {
     const ua=navigator.userAgent||'';

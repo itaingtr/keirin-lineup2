@@ -7,8 +7,9 @@ const pause=(ms=20)=>new Promise(resolve=>setTimeout(resolve,ms));
 async function run({html,date}){
  const instances=[];
  const redAppearance=html.includes('data-rider-appearance="red"');
- const purple=html.includes('data-race-card-layout="20261211"');
- const ratingColor=value=>purple?'rgb(123, 44, 191)':redAppearance?'rgb(211, 47, 47)':value<0?'rgb(181, 137, 0)':'rgb(8, 125, 54)';
+ const pink=html.includes('data-race-card-layout="20261212"');
+ const purple=pink||html.includes('data-race-card-layout="20261211"');
+ const ratingColor=value=>pink&&value>0?'rgb(199, 46, 120)':purple?'rgb(123, 44, 191)':redAppearance?'rgb(211, 47, 47)':value<0?'rgb(181, 137, 0)':'rgb(8, 125, 54)';
  const original=JSON.parse(/const races=(.*);\nconst body=/.exec(html)[1]);
  const race=original.find(r=>r.players.some(p=>p.meetingResults.length>=2))||original.find(r=>r.players.length);
  assert.ok(race,'A real saved card is required');

@@ -69,3 +69,4 @@ body[data-race-results="true"] .race-result-shb-slots{display:grid;grid-template
 body[data-result-payouts="aligned-20261122"] .table-wrap .race-result-payout-compact .race-result-yen{min-width:0;padding-inline:.5em}
 body[data-result-payouts="aligned-20261122"] .table-wrap .race-result-payout-compact .race-result-popularity{padding:0 .35em;text-align:left;color:#627086}
 body[data-result-payouts="aligned-20261122"] .table-wrap .race-result-payout-compact .race-result-yen:last-child{padding-right:0}
+body[data-race-results="true"] .race-result-lineup-rank.race-result-middle{color:#18212f}

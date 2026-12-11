@@ -108,6 +108,9 @@
           const rank = ranks.get(number) || '';
           const placing = element('span','race-result-lineup-rank',rank);
           if (/^[123]$/.test(rank)) placing.classList.add('race-result-podium');
+          else if (/^[456]$/.test(rank) && Number(rank) <= (race.players.length <= 7 ? 5 : 6)) {
+            placing.classList.add('race-result-middle');
+          }
           rider.append(element('span','race-result-lineup-mark',marks.get(number) || ''),
             placing,element('span','race-result-car c'+number,String(number)));
           (contest || group).append(rider);

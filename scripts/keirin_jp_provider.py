@@ -135,10 +135,14 @@ def parse_results(payload, code, day, number, meeting_start, entries, *, allow_a
         elif not rank:
             short={'落車棄権':'落','事故棄権':'棄','故障棄権':'故','落車再入':'落','故障再入':'故',
                    '失格':'失','欠場':'欠','欠車':'欠','棄権':'棄'}
-            require(states and all(state in short for state in states),'Unranked official result needs its accident status')
+            # 事故入 and 落滑入 describe how the rider finished. The
+            # same official row may also list a final disqualification.
+            final_states = [state for state in states if state not in ('事故入', '落滑入')]
+            require(final_states and all(state in short for state in final_states),
+                    'Unranked official result needs its accident status')
             # A rider can both fall and be disqualified. The published final
             # placing is disqualification; preserve every observed detail.
-            codes={short[state] for state in states}
+            codes={short[state] for state in final_states}
             require(len(codes)==1 or '失' in codes,'Conflicting official accident statuses')
             order,accident,accident_name=0,'失' if '失' in codes else next(iter(codes)),'・'.join(states)
         else:
@@ -286,7 +290,11 @@ def enrich_cards(dataset, client=None, *, include_history=True):
         first, last = datetime.strptime(start, '%Y%m%d').date(), datetime.strptime(target, '%Y%m%d').date()
         for offset in range((last - first).days if include_history else 0):
             day = (first + timedelta(days=offset)).strftime('%Y%m%d')
-            previous, _ = client.cards(code, day)
+            try:
+                previous, _ = client.cards(code, day)
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                print('OFFICIAL HISTORY DAY PENDING', code, day, str(error)[:160], flush=True)
+                continue
             seen = set()
             for number, row in previous.items():
                 entries = row['players']
@@ -295,8 +303,12 @@ def enrich_cards(dataset, client=None, *, include_history=True):
                     continue
                 today=datetime.now(ZoneInfo('Asia/Tokyo')).date()
                 pending=last>today and day==today.strftime('%Y%m%d')
-                history = (client.results(code, day, number, start, entries,allow_pending=True) if pending
-                           else client.results(code, day, number, start, entries))
+                try:
+                    history = (client.results(code, day, number, start, entries,allow_pending=True) if pending
+                               else client.results(code, day, number, start, entries))
+                except (OSError, ValueError, KeyError, TypeError) as error:
+                    print('OFFICIAL HISTORY RACE PENDING', code, day, number, str(error)[:160], flush=True)
+                    continue
                 for identifier in matching:
                     require(identifier not in seen, 'Rider appears in multiple official races on one day')
                     seen.add(identifier)

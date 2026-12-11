@@ -4,7 +4,7 @@
   const root = document.getElementById('rows');
   if (!root || document.body.dataset.previousMeetings !== 'true' || typeof races === 'undefined') return;
   const current = new Map(races.map(race => [race.source, race]));
-  const fixedMeetingOrder = document.body.dataset.raceCardLayout === '20261211';
+  const fixedMeetingOrder = Boolean(document.body.dataset.raceCardLayout);
   const expanded = new Set();
   const entries = new Map();
   const expectedRatings = new Set();
@@ -149,6 +149,7 @@
     for (const node of root.querySelectorAll('.previous-condition')) {
       const value = ratings.get(node.dataset.conditionKey);
       node.textContent = Number.isInteger(value) && value !== 0 ? String(value) : '';
+      node.classList.toggle('is-positive', Boolean(node.textContent) && value > 0);
       node.setAttribute('aria-label', node.textContent ? 'その日の調子 ' + value : 'その日の調子は未表示');
     }
   }

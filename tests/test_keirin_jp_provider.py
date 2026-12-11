@@ -85,7 +85,7 @@ class OfficialJpTests(unittest.TestCase):
 
     def test_observed_accident_abandonment_and_fall_with_disqualification(self):
         entries=self.cards('20261103')[12]['players']
-        for labels,expected in ((['事故棄権'],'棄'),(['失格','落車棄権'],'失')):
+        for labels,expected in ((['事故棄権'],'棄'),(['失格','落車棄権'],'失'),(['失格','事故入'],'失')):
             rows=deepcopy(FIXTURE['result']);rows[0].update(tyaku='',agari='',kojinStateItemSubData=[{'kojinState':v} for v in labels])
             actual=parse_results({'tyakujyunItemSubData':rows},'45','20261103',12,'20261102',entries)['014534']
             self.assertEqual(actual['accident'],expected)

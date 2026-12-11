@@ -17,12 +17,15 @@ body[data-rider-details="true"] .rider-profile[hidden]{display:none}
 body[data-rider-details="true"] .rider-prefecture,body[data-rider-details="true"] .rider-age{display:block;width:22px;height:10px;line-height:10px;white-space:nowrap}
 </style>'''
 
-DETAILS_FUNCTIONS = '''const riderDetailsExpanded=new Set();
+DETAILS_FUNCTIONS = '''const riderDetailsToggled=new Set(), riderDetailsDefault=false;
 function riderDetailsKey(p,r){return r.source;}
+function riderDetailsOpen(key){return riderDetailsDefault!==riderDetailsToggled.has(key);}
 function riderDetailsId(p,r){return 'rider-details-'+r.venueCode+'-'+r.meetingStart+'-'+r.meetingDay+'-'+r.race+'-'+p.playerId;}
 function riderProfileMarkup(p,r){
- const key=riderDetailsKey(p,r),id=riderDetailsId(p,r),expanded=riderDetailsExpanded.has(key);
- return '<button type="button" class="period period-toggle" data-details-key="'+escapeHtml(key)+'" data-rider-name="'+escapeHtml(p.name)+'" aria-expanded="'+expanded+'" aria-controls="'+id+'" aria-label="'+escapeHtml(p.name+'の期別：このレース全員の府県と年齢を'+(expanded?'閉じる':'表示'))+'">'+p.period+'</button><span id="'+id+'" class="rider-profile"'+(expanded?'':' hidden')+'><span class="rider-prefecture" title="'+escapeHtml(p.prefecture)+'" aria-label="'+escapeHtml('府県 '+p.prefecture)+'">'+escapeHtml(Array.from(p.prefecture).slice(0,2).join(''))+'</span><span class="rider-age" aria-label="年齢 '+p.age+'歳">'+p.age+'</span></span>';
+ const key=riderDetailsKey(p,r),id=riderDetailsId(p,r),expanded=riderDetailsOpen(key);
+ const age='<span class="rider-age" aria-label="年齢 '+p.age+'歳">'+p.age+'</span>';
+ const prefecture='<span class="rider-prefecture" title="'+escapeHtml(p.prefecture)+'" aria-label="'+escapeHtml('府県 '+p.prefecture)+'">'+escapeHtml(Array.from(p.prefecture).slice(0,2).join(''))+'</span>';
+ return '<button type="button" class="period period-toggle" data-details-key="'+escapeHtml(key)+'" data-rider-name="'+escapeHtml(p.name)+'" aria-expanded="'+expanded+'" aria-controls="'+id+'" aria-label="'+escapeHtml(p.name+'の期別：このレース全員の府県と年齢を'+(expanded?'閉じる':'表示'))+'">'+p.period+'</button><span id="'+id+'" class="rider-profile"'+(expanded?'':' hidden')+'>'+(riderDetailsDefault?age+prefecture:prefecture+age)+'</span>';
 }
 '''
 
@@ -30,8 +33,9 @@ DETAILS_EVENTS = '''body.addEventListener('click',event=>{
  const toggle=event.target.closest?.('.period-toggle');
  if(!toggle||!body.contains(toggle))return;
  event.preventDefault();
- const key=toggle.dataset.detailsKey,expanded=!riderDetailsExpanded.has(key);
- if(expanded)riderDetailsExpanded.add(key);else riderDetailsExpanded.delete(key);
+ const key=toggle.dataset.detailsKey;
+ if(riderDetailsToggled.has(key))riderDetailsToggled.delete(key);else riderDetailsToggled.add(key);
+ const expanded=riderDetailsOpen(key);
  const row=toggle.closest('tr');
  for(const member of row.querySelectorAll('.period-toggle')){
   member.setAttribute('aria-expanded',String(expanded));
@@ -73,8 +77,11 @@ def apply_details(page, details):
     page = re.sub(r'const races=(.*);\nconst body=', lambda _: 'const races='+script_json(races)+';\nconst body=', page, count=1)
     page = page.replace(period, "'+riderProfileMarkup(p,r)+'", 1)
     page = page.replace(clock, '''><span class="meeting-time-value">'+escapeHtml(time)+'</span></span></div>';''', 1)
-    page = page.replace('function riderMarkup(n,r,contestPosition=""){', DETAILS_FUNCTIONS+'function riderMarkup(n,r,contestPosition=""){', 1)
-    page = page.replace(row, '''shown.map(r=>'<tr class="'+(r.players.some(p=>riderDetailsExpanded.has(riderDetailsKey(p,r)))?'rider-details-open':'')+'" id="race-''', 1)
+    functions = DETAILS_FUNCTIONS
+    if day >= '20261212':
+        functions = functions.replace('riderDetailsDefault=false','riderDetailsDefault=true')
+    page = page.replace('function riderMarkup(n,r,contestPosition=""){', functions+'function riderMarkup(n,r,contestPosition=""){', 1)
+    page = page.replace(row, '''shown.map(r=>'<tr class="'+(riderDetailsOpen(r.source)?'rider-details-open':'')+'" id="race-''', 1)
     page = page.replace(old_listener, DETAILS_EVENTS+old_listener, 1)
     page = re.sub(r'<body\b', '<body data-rider-details="true"', page, count=1)
     return page.replace('</head>', DETAILS_STYLE+'</head>', 1), races

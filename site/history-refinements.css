@@ -55,41 +55,41 @@ body[data-mobile-layout="compact-20261122"] .lineup .meeting-order-line{position
 /* Five full-width reason characters at 6px, starting at the shared inset. */
 body[data-mobile-layout="compact-20261122"] .lineup .meeting-order-line .condition-history{position:absolute;top:0;right:calc(100% - var(--history-inset) - 30px);min-width:0;line-height:9px;text-align:right}
 /* S, placing, H, B and condition keep their own slots even when blank. */
-body[data-race-card-layout="20261211"] .lineup .meeting-order-line,
-body[data-race-card-layout="20261211"] .lineup .previous-order-line{
+body[data-race-card-layout] .lineup .meeting-order-line,
+body[data-race-card-layout] .lineup .previous-order-line{
   box-sizing:border-box;
   display:grid;
   grid-template-columns:22px minmax(0,1fr);
   gap:0;
 }
-body[data-race-card-layout="20261211"] .lineup .meeting-order-line .meeting-order,
-body[data-race-card-layout="20261211"] .lineup .previous-order{
+body[data-race-card-layout] .lineup .meeting-order-line .meeting-order,
+body[data-race-card-layout] .lineup .previous-order{
   display:grid;
   grid-template-columns:5px 8px repeat(2,4.5px);
   grid-template-rows:9px;
   gap:0;
   justify-items:center;
 }
-body[data-race-card-layout="20261211"] .lineup .previous-order{grid-template-rows:8px}
-body[data-race-card-layout="20261211"] .meeting-order-line .meeting-start,
-body[data-race-card-layout="20261211"] .previous-flag[data-flag="S"]{grid-column:1}
-body[data-race-card-layout="20261211"] .meeting-order-line .meeting-rank,
-body[data-race-card-layout="20261211"] .previous-rank{grid-column:2}
-body[data-race-card-layout="20261211"] .meeting-order-line .meeting-home,
-body[data-race-card-layout="20261211"] .previous-flag[data-flag="H"]{grid-column:3}
-body[data-race-card-layout="20261211"] .previous-flag[data-flag="B"],
-body[data-race-card-layout="20261211"] .meeting-order-line .meeting-back:not(.meeting-start):not(.meeting-home){grid-column:4}
-body[data-race-card-layout="20261211"] .lineup .previous-rank-circle,
-body[data-race-card-layout="20261211"] .lineup .previous-rank-solid{width:8px;height:8px;line-height:6px}
-body[data-race-card-layout="20261211"] .lineup .meeting-order-line .condition-history,
-body[data-race-card-layout="20261211"] .lineup .previous-order-line .previous-condition{
+body[data-race-card-layout] .lineup .previous-order{grid-template-rows:8px}
+body[data-race-card-layout] .meeting-order-line .meeting-start,
+body[data-race-card-layout] .previous-flag[data-flag="S"]{grid-column:1}
+body[data-race-card-layout] .meeting-order-line .meeting-rank,
+body[data-race-card-layout] .previous-rank{grid-column:2}
+body[data-race-card-layout] .meeting-order-line .meeting-home,
+body[data-race-card-layout] .previous-flag[data-flag="H"]{grid-column:3}
+body[data-race-card-layout] .previous-flag[data-flag="B"],
+body[data-race-card-layout] .meeting-order-line .meeting-back:not(.meeting-start):not(.meeting-home){grid-column:4}
+body[data-race-card-layout] .lineup .previous-rank-circle,
+body[data-race-card-layout] .lineup .previous-rank-solid{width:8px;height:8px;line-height:6px}
+body[data-race-card-layout] .lineup .meeting-order-line .condition-history,
+body[data-race-card-layout] .lineup .previous-order-line .previous-condition{
   position:static;
   justify-self:start;
   line-height:9px;
   text-align:left;
 }
-body[data-race-card-layout="20261211"] .lineup .meeting-time-value,
-body[data-race-card-layout="20261211"] .lineup .previous-time-value{
+body[data-race-card-layout] .lineup .meeting-time-value,
+body[data-race-card-layout] .lineup .previous-time-value{
   margin-left:calc(var(--history-inset) + 1ch);
 }
 @media(max-width:640px){
@@ -175,3 +175,7 @@ body[data-page-scale="fixed-canvas-20261123"] .table-wrap .lineup-cell{overflow:
 body[data-page-scale="fixed-canvas-20261123"] .table-wrap #rows>tr>td.race{width:100%;min-width:0;justify-content:space-between}
 body[data-page-scale="fixed-canvas-20261123"] .table-wrap #rows>tr>td.race>.video-actions{margin-left:0;margin-right:-8px}
 }
+
+body[data-race-card-layout="20261212"] .lineup :is(.ten-toggle,.previous-toggle){align-self:center}
+body[data-race-card-layout="20261212"] .venue-button[href*="#race-"]{background:#e4f6e8;border-color:#b7dbc1;color:#235b38}
+body[data-race-card-layout="20261212"] .venue-button[href*="#race-"]:hover{background:#d1eed9}
