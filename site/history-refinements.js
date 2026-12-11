@@ -210,7 +210,7 @@
     }
   }
   function spaceFlags(order) {
-    if (fixedMeetingOrder && order.classList.contains('meeting-order')) {
+    if (fixedMeetingOrder) {
       const start = order.querySelector('.meeting-start');
       if (start && start !== order.firstChild) order.prepend(start);
       return;

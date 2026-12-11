@@ -33,6 +33,7 @@ class RaceResultsPageTests(unittest.TestCase):
             result=apply(current,ROOT/'site',output,'20261114')
             self.assertEqual(parse_page(result),parse_page(current))
             self.assertIn('data-race-results="true"',result)
+            self.assertIn('data-result-payouts="aligned-20261122"',result)
             self.assertIn('data-all-results-date="20261114"',result)
             self.assertNotIn('data-race-results-all=',result)
             for name in ASSETS:self.assertEqual((output/name).read_bytes(),(ROOT/'site'/name).read_bytes())

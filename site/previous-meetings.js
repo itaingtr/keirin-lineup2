@@ -4,6 +4,7 @@
   const root = document.getElementById('rows');
   if (!root || document.body.dataset.previousMeetings !== 'true' || typeof races === 'undefined') return;
   const current = new Map(races.map(race => [race.source, race]));
+  const fixedMeetingOrder = document.body.dataset.raceCardLayout === '20261211';
   const expanded = new Set();
   const entries = new Map();
   const expectedRatings = new Set();
@@ -209,7 +210,11 @@
     else if (result.display_type === 2) rank.classList.add('previous-rank-solid');
     order.append(rank);
     for (const [field, text] of [['start', 'S'], ['home', 'H'], ['back', 'B']]) {
-      if (result[field] === true) order.append(element('span', 'previous-flag', text));
+      if (result[field] !== true) continue;
+      const flag = element('span', 'previous-flag', text);
+      if (fixedMeetingOrder) flag.dataset.flag = text;
+      if (fixedMeetingOrder && field === 'start') order.prepend(flag);
+      else order.append(flag);
     }
     const condition = element('span', 'previous-condition');
     if (result.race_id) {

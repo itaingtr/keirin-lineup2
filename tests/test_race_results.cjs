@@ -16,8 +16,8 @@ function payload(race,state='results'){
   payouts:state==='pending'?{exacta:[],trifecta:[],quinella:[],wide:[]}:{exacta:[{combination:'1-2',yen:3760,popularity:3}],trifecta:[{combination:'1-2-3',yen:63040,popularity:113}],quinella:[{combination:'1=2',yen:800}],wide:[{combination:'3=2',yen:560},{combination:'3=1',yen:1200},{combination:'1=2',yen:600}]}};
 }
 const rowHTML=race=>'<tr><td class="race"><a class="race-link" data-race-source="'+race.source+'" href="'+race.source+'">'+race.race+'R</a><span class="video-actions"><a class="video-link" href="https://wm.st.keirin.jp/wm-keirin28/20261114-28-03-'+String(race.race).padStart(2,'0')+'-01-00.mp4">映像</a></span></td><td class="lineup-cell"><div class="lineup"><div class="previous-controls"><button class="previous-toggle" aria-expanded="false">前回</button><div class="previous-results" hidden>前回の成績</div></div><button class="ten-toggle" aria-expanded="false">成績</button><div class="ten-results" hidden>10場所</div></div></td></tr>';
-async function boot({all=false,reply=payload,fail=false,aligned=true}={}){
- const dom=new JSDOM('<!doctype html><html><head><style>'+fs.readFileSync(path.join(project,'site/race-results.css'),'utf8')+'</style></head><body data-all-results-date="20261114" data-race-results="true"'+(aligned?' data-result-payouts="aligned-20261122" data-race-card-layout="20261211"':'')+(all?' data-race-results-all="true"':'')+' data-race-results-config="/keirin-lineup2/race-results-config.json"><nav id="venue-nav"><a>立川</a></nav><div class="table-wrap"><table><tbody id="rows">'+races.map(rowHTML).join('')+'</tbody></table></div></body></html>',{url:'https://itaingtr.github.io/keirin-lineup2/line20261114.html',runScripts:'outside-only'});
+async function boot({all=false,reply=payload,fail=false}={}){
+ const dom=new JSDOM('<!doctype html><html><head><style>'+fs.readFileSync(path.join(project,'site/race-results.css'),'utf8')+'</style></head><body data-all-results-date="20261114" data-race-results="true" data-result-payouts="aligned-20261122"'+(all?' data-race-results-all="true"':'')+' data-race-results-config="/keirin-lineup2/race-results-config.json"><nav id="venue-nav"><a>立川</a></nav><div class="table-wrap"><table><tbody id="rows">'+races.map(rowHTML).join('')+'</tbody></table></div></body></html>',{url:'https://itaingtr.github.io/keirin-lineup2/line20261114.html',runScripts:'outside-only'});
  let configReads=0,reads=0,active=0,maxActive=0;
  dom.window.fetch=async(url,options)=>{
   if(String(url).includes('race-results-config.json')){configReads++;return {ok:true,json:async()=>({endpoint:'https://ritinxywblgsccjvqoeh.supabase.co/functions/v1/race-results',anon_key:'eyJ.public.anon'})};}
@@ -71,6 +71,10 @@ async function boot({all=false,reply=payload,fail=false,aligned=true}={}){
  assert.deepEqual(Array.from(payoutRows[0].cells,n=>n.textContent),['1-2','3760円','3番人気','800円','','']);
  assert.deepEqual(Array.from(payoutRows[1].cells,n=>n.textContent),['1-2-3','63040円','113番人気','600円','1200円','560円']);
  assert.ok([...panel.querySelectorAll('.race-result-yen')].every(n=>app.dom.window.getComputedStyle(n).textAlign==='right'));
+ const allResults=await boot({all:true});
+ const allPanel=allResults.document.querySelector('.race-result-panel');
+ assert.equal(allPanel.innerHTML,panel.innerHTML,'An ordinary card without the layout date marker uses the same result panel as all results');
+ allResults.dom.window.close();
  const style=app.dom.window.getComputedStyle(button);assert.equal(style.width,'22px');assert.equal(style.height,'12px');assert.equal(style.fontSize,'8px');
  button.click();stage='payouts';button.click();await pause();assert.equal(app.reads(),2,'reopening reads the latest result');
  panel=doc.querySelector('.race-result-panel');assert.equal(panel.querySelector('.race-result-table'),null);assert.equal(panel.querySelectorAll('.race-result-payout').length,2);
@@ -78,8 +82,6 @@ async function boot({all=false,reply=payload,fail=false,aligned=true}={}){
  doc.getElementById('venue-nav').innerHTML='<a>立川</a>';await pause();assert.equal(doc.querySelectorAll('.all-results-button').length,1,'search redraw retains one navigation button');
  doc.getElementById('rows').innerHTML=races.slice(0,1).map(rowHTML).join('');await pause();assert.equal(doc.querySelector('.race-result-toggle').getAttribute('aria-expanded'),'true');assert.equal(app.reads(),3,'redraw preserves the checked result without duplicate reads');
  app.dom.window.close();
- const legacy=await boot({aligned:false});legacy.document.querySelector('.race-result-toggle').click();await pause();
- assert.equal(legacy.document.querySelector('.race-result-payout-table'),null);assert.match(legacy.document.querySelector('.race-result-panel').textContent,/63,040円/);legacy.dom.window.close();
  const oldAPI=await boot({reply:r=>{const p=payload(r);delete p.payouts.quinella;delete p.payouts.wide;return p;}});
  oldAPI.document.querySelector('.race-result-toggle').click();await pause();assert.equal(oldAPI.document.querySelector('.race-result-error'),null);oldAPI.dom.window.close();
  const onlyWide=await boot({reply:r=>{const p=payload(r,'payouts');p.payouts={exacta:[],trifecta:[],quinella:[],wide:[{combination:'2=3',yen:560}]};return p;}});

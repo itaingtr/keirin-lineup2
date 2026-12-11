@@ -4,7 +4,6 @@
   const root = document.getElementById('rows');
   if (!root || document.body.dataset.raceResults !== 'true' || typeof races === 'undefined') return;
   const all = document.body.dataset.raceResultsAll === 'true';
-  const compactResults = all || document.body.dataset.raceCardLayout === '20261211';
   const current = new Map(races.map(race => [race.source,race]));
   const states = new Map();
   const queue = [];
@@ -75,7 +74,7 @@
       for (const [field] of columns) {
         const cell = element('td','race-result-'+field);
         if (field === 'no') cell.append(element('span','race-result-car c'+result.no,String(result.no)));
-        else if (field === 'shb' && compactResults) {
+        else if (field === 'shb') {
           const slots = element('span','race-result-shb-slots');
           for (const flag of 'SHB') slots.append(element('span','',result.shb.includes(flag) ? flag : ''));
           cell.append(slots);
@@ -119,39 +118,6 @@
     return lineup;
   }
   function payoutTable(payments) {
-    if (!Object.values(payments).some(items=>items.length)) return null;
-    const table = element('table','race-result-payout-table');
-    table.setAttribute('aria-label','レースの払戻金');
-    const body = element('tbody');
-    const labels = {exacta:'2車単',quinella:'2車複',trifecta:'3連単',wide:'ワイド'};
-    function cells(row,type,item,showLabel,withLabel=true) {
-      const combination = item?.combination.replaceAll('=','-') || '';
-      if (withLabel) row.append(element('td','race-result-bet',item && showLabel ? labels[type] : ''));
-      const pair = element('td','race-result-combination',combination);
-      const amount = element('td','race-result-yen',item ? String(item.yen)+'円' : '');
-      pair.dataset.betType = amount.dataset.betType = type;
-      if (item) {
-        pair.dataset.sourceCombination = item.combination;
-        amount.setAttribute('aria-label',labels[type]+' '+combination+' '+item.yen+'円');
-      }
-      row.append(pair,amount);
-    }
-    for (const [first,second,slots] of [['exacta','quinella',1],['trifecta','wide',3]]) {
-      const count = Math.max(payments[first].length,Math.ceil(payments[second].length/slots));
-      for (let index=0;index<count;index++) {
-        const row = element('tr','race-result-payout');
-        row.dataset.payoutBand = first;
-        cells(row,first,payments[first][index],index===0);
-        for (let slot=0;slot<3;slot++) {
-          const item = slot<slots ? payments[second][index*slots+slot] : undefined;
-          cells(row,second,item,index===0,slot===0);
-        }
-        body.append(row);
-      }
-    }
-    table.append(body);return table;
-  }
-  function compactPayoutTable(payments) {
     if (!Object.values(payments).some(items => items.length)) return null;
     const table = element('table','race-result-payout-table race-result-payout-compact');
     table.setAttribute('aria-label','レースの払戻金');
@@ -201,21 +167,10 @@
       const payload = value.value;
       panel.title = '楽天Kドリームス '+payload.observed_at;
       if (payload.rows.length) panel.append(resultTable(payload));
-      if (compactResults || document.body.dataset.resultPayouts === 'aligned-20261122') {
-        const payouts = compactResults ? compactPayoutTable(payload.payouts) : payoutTable(payload.payouts);
-        if (payouts) panel.append(payouts);
-      } else {
-        for (const [type,label] of [['exacta','2車単'],['trifecta','3連単']]) {
-          for (const payout of payload.payouts[type]) {
-            const line = element('div','race-result-payout');
-            line.append(element('span','race-result-bet',label),element('span','race-result-combination',payout.combination),
-              element('span','race-result-yen',payout.yen.toLocaleString('ja-JP')+'円'));
-            panel.append(line);
-          }
-        }
-      }
+      const payouts = payoutTable(payload.payouts);
+      if (payouts) panel.append(payouts);
       const race = current.get(source);
-      if (compactResults && payload.rows.length && race.groups?.length) panel.append(resultLineup(race,payload.rows));
+      if (payload.rows.length && race.groups?.length) panel.append(resultLineup(race,payload.rows));
       if (payload.state === 'pending') panel.append(element('span','race-result-pending','未定にゃ！'));
     } else if (!value.error) panel.append(element('span','race-result-loading','読み込み中にゃ…'));
     if (value.error) panel.append(element('span','race-result-error','結果を取得できなかったにゃ。もう一度「結果」を押してにゃ。'));

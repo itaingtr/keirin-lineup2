@@ -383,9 +383,19 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
    await checkControls();
    const geometry=await page.locator('#rows > tr').first().evaluate(row=>{
     const riders=[...row.querySelectorAll('.rider')];
+    const fixed= document.body.dataset.raceCardLayout==='20261211';
+    const left=node=>node?.getBoundingClientRect().left;
+    const center=node=>{const box=node?.getBoundingClientRect();return box&&box.left+box.width/2;};
     return riders.map(r=>{
      const ten=r.querySelector('.ten-venue'),rank=r.querySelector('.ten-ranks .ten-rank'),previous=r.querySelector('.previous-rank');
-     return {x:ten?.getBoundingClientRect().left,rankX:rank?.parentElement.firstElementChild===rank?rank.getBoundingClientRect().left:undefined,previousX:previous?.getBoundingClientRect().left,
+     return {x:left(ten),rankX:rank?.parentElement.firstElementChild===rank?left(rank):undefined,
+      previousX:left(fixed?previous?.parentElement:previous),
+      aligned:fixed&&previous?{
+       rank:center(previous),currentRank:center(r.querySelector('.meeting-rank')),
+       time:left(previous.closest('.previous-result').querySelector('.previous-time-value')),
+       currentTime:left(r.querySelector('.meeting-time-value')),
+       slot:getComputedStyle(previous).gridColumnStart,
+      }:null,
       font:ten&&getComputedStyle(ten).fontSize,heights:[...r.querySelectorAll('.ten-meeting')].map(n=>parseFloat(getComputedStyle(n).height)),
       flags:[...r.querySelectorAll('.meeting-back,.previous-flag')].map(n=>{
        const first=n.classList.contains('history-flag-first'),rank=n.parentElement.querySelector('.meeting-rank,.previous-rank'),range=document.createRange();range.selectNode(n.firstChild);
@@ -398,6 +408,12 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
     assert.ok(item.heights.every(h=>Math.abs(h-15)<.1));if(item.font)assert.equal(item.font,'6.5px');
     if(item.x!==undefined&&item.previousX!==undefined)assert.ok(Math.abs(item.x-item.previousX)<.3,JSON.stringify(item));
     if(item.rankX!==undefined&&item.previousX!==undefined)assert.ok(Math.abs(item.rankX-item.previousX)<.3,JSON.stringify(item));
+    if(item.aligned){
+     const {rank,currentRank,time,currentTime,slot}=item.aligned;
+     assert.equal(slot,'2');
+     if(currentRank!==undefined)assert.ok(Math.abs(rank-currentRank)<.3,JSON.stringify(item.aligned));
+     if(currentTime!==undefined)assert.ok(Math.abs(time-currentTime)<.3,JSON.stringify(item.aligned));
+    }
     for(const flag of item.flags){assert.equal(flag.size,'6px');assert.equal(flag.weight,'400');if(flag.first){assert.ok(flag.space);assert.ok(flag.gap>1,'The half-width space must also be visible inside a flex row');}}
     for(const result of item.current)assert.ok(result.height<=23.1);
    }
