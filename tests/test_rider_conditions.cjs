@@ -106,7 +106,7 @@ async function run({html,date}){
   if(redAppearance){assert.equal(reopened.window.getComputedStyle(reopenedValue()).fontSize,'8px');assert.equal(reopened.window.getComputedStyle(reopenedValue()).fontWeight,purple?'850':'400');}
  }
  await pause(720);assert.equal(store.inserts.at(-1).body,'1');
- if(redAppearance){assert.match(reopened.window.document.querySelector('.condition-note').textContent,purple?/調子の数字は紫/:/調子の数字は赤/);}
+ if(redAppearance){assert.match(reopened.window.document.querySelector('.condition-note').textContent,pink?/プラスはピンク/:purple?/調子の数字は紫/:/調子の数字は赤/);}
  reopened.window.close();
  assert.equal(store.inserts.length,4);assert.equal(store.posts.find(p=>p.id==='comment').body,'普通のコメント');
  assert.equal(store.posts.find(p=>p.id==='old-3').body,'3');
