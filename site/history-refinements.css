@@ -54,6 +54,30 @@ body[data-history-refinements="20261116"] .lineup .meeting-reason{display:block;
 body[data-mobile-layout="compact-20261122"] .lineup .meeting-order-line{position:relative}
 /* Five full-width reason characters at 6px, starting at the shared inset. */
 body[data-mobile-layout="compact-20261122"] .lineup .meeting-order-line .condition-history{position:absolute;top:0;right:calc(100% - var(--history-inset) - 30px);min-width:0;line-height:9px;text-align:right}
+/* S, placing, H, B and condition keep their own slots even when blank. */
+body[data-race-card-layout="20261211"] .lineup .meeting-order-line{
+  box-sizing:border-box;
+  display:grid;
+  grid-template-columns:22px minmax(0,1fr);
+  gap:0;
+}
+body[data-race-card-layout="20261211"] .lineup .meeting-order-line .meeting-order{
+  display:grid;
+  grid-template-columns:5px 8px repeat(2,4.5px);
+  grid-template-rows:9px;
+  gap:0;
+  justify-items:center;
+}
+body[data-race-card-layout="20261211"] .meeting-order-line .meeting-start{grid-column:1}
+body[data-race-card-layout="20261211"] .meeting-order-line .meeting-rank{grid-column:2}
+body[data-race-card-layout="20261211"] .meeting-order-line .meeting-home{grid-column:3}
+body[data-race-card-layout="20261211"] .meeting-order-line .meeting-back:not(.meeting-start):not(.meeting-home){grid-column:4}
+body[data-race-card-layout="20261211"] .lineup .meeting-order-line .condition-history{
+  position:static;
+  justify-self:start;
+  line-height:9px;
+  text-align:left;
+}
 @media(max-width:640px){
 body[data-history-refinements="20261116"]:not([data-page-scale="fixed-canvas-20261123"]){width:calc(100vw / var(--lineup-zoom,1.2544));zoom:var(--lineup-zoom,1.2544)}
 body[data-history-refinements="20261116"] .lineup{--line-gap:calc(19px - 1ch)}

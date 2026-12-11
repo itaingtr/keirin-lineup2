@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {JSDOM}=require('jsdom');
 const directory=path.resolve(process.argv[2]||'public');
 const now=Date.now(),day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
-const races=[1,2].map(n=>({source:'https://keirin.kdreams.jp/aomori/racedetail/122026111601000'+n+'/',players:[1,2,3].map(no=>({no,name:'選手'+no}))}));
+const races=[1,2].map(n=>({source:'https://keirin.kdreams.jp/aomori/racedetail/122026111601000'+n+'/',players:[1,2,3].map(no=>({no,name:'選手'+no,rawScore:[0,100.5,100.1,100.9][no]}))}));
 const rider=no=>'<span class="rider"><span class="score">100</span><span class="car">'+no+'</span><span class="name">選手'+no+'</span></span>';
 const markup=races.map((race,index)=>'<tr><td class="race"><a class="race-link" href="'+race.source+'">1R</a></td><td class="lineup-cell"><div class="lineup">'+(index===0?'<div class="line-group">'+rider(3)+rider(1)+'</div><div class="line-group">'+rider(2)+'</div>':'<div class="line-group">'+rider(1)+'<span class="contest-pair">'+rider(3)+rider(2)+'</span></div>')+'</div></td></tr>').join('');
 function feed(offset=0,age=0){return {results:races.map(race=>({ok:true,snapshot:{provider:'kdreams',parser_version:2,race_key:new URL(race.source).pathname,bet_type:'exacta',status:'snapshot',observed_at:new Date(now-3600000+age).toISOString(),odds:race.players.flatMap(a=>race.players.filter(b=>a.no!==b.no).map(b=>({first:a.no,second:b.no,value:a.no*10+b.no+.25+offset})))}}))};}
@@ -11,7 +11,7 @@ const pause=()=>new Promise(resolve=>setTimeout(resolve,30));
 (async()=>{
  let current=feed(),fail=false,loads=0;
  const errors=[];
- const dom=new JSDOM('<!doctype html><body data-odds-overlay="up-20261116" data-auto-odds="true" data-contest-odds="true" data-all-results-date="'+day.replaceAll('-','')+'"><table><tbody id="rows" data-initial-odds data-odds-primary="number">'+markup+'</tbody></table><script>const races='+JSON.stringify(races)+';</script></body>',{
+ const dom=new JSDOM('<!doctype html><body data-race-card-layout="20261211" data-odds-overlay="up-20261116" data-auto-odds="true" data-contest-odds="true" data-all-results-date="'+day.replaceAll('-','')+'"><table><tbody id="rows" data-initial-odds data-odds-primary="number">'+markup+'</tbody></table><script>const races='+JSON.stringify(races)+';</script></body>',{
   url:'https://itaingtr.github.io/keirin-lineup2/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){
    w.fetch=async input=>{
     if(String(input).includes('odds-config.json'))return {ok:true,json:async()=>({endpoint:'https://example.test/latest.json'})};
@@ -35,6 +35,11 @@ const pause=()=>new Promise(resolve=>setTimeout(resolve,30));
    assert.equal(table.dataset.oddsOrder,'hybrid');
    const first=[...table.tHead.rows[0].cells].slice(1,-1).map(cell=>Number(cell.querySelector('.exacta-number').textContent));
    assert.deepEqual(first,expected);
+   const scoreRank={1:'2',2:'3',3:'1'};
+   assert.deepEqual([...table.querySelectorAll('.exacta-column-rider .exacta-score')]
+    .map(node=>node.dataset.raceMetricRank),first.map(car=>scoreRank[car]));
+   assert.deepEqual([...table.querySelectorAll('.exacta-column-rider .exacta-synthetic')]
+    .map(node=>node.dataset.raceMetricRank),first.map(String));
    assert.deepEqual([...table.tBodies[0].rows].map(row=>Number(row.cells[0].querySelector('.exacta-number').textContent)),[1,2,3]);
    for(const line of table.tBodies[0].rows){
     const second=Number(line.cells[0].querySelector('.exacta-number').textContent);
@@ -48,6 +53,8 @@ const pause=()=>new Promise(resolve=>setTimeout(resolve,30));
    for(const name of table.querySelectorAll('.exacta-column-rider .exacta-rider-name'))assert.ok(name.parentElement.classList.contains('exacta-column-rider'),'Name columns must keep their natural layout');
   }
   assert.equal(loads,1);
+  assert.deepEqual([...rows[0].querySelectorAll('.rider .score')].map(node=>node.dataset.raceMetricRank),['1','2','3']);
+  assert.deepEqual([...rows[0].querySelectorAll('.rider-win-odds')].map(node=>node.dataset.raceMetricRank),['3','1','2']);
   assert.equal(rows[0].querySelector('.odds-toggle').hidden,true);
   assert.equal(band(rows[0]).getAttribute('role'),'button');
   band(rows[0]).click();await pause();

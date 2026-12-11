@@ -164,13 +164,31 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
       const box=sample.condition.getBoundingClientRect(),after=sample.rank.getBoundingClientRect(),start=sample.reason.getBoundingClientRect();
       const style=getComputedStyle(sample.reason),zoom=parseFloat(getComputedStyle(document.body).zoom)||1,scale=parseFloat(document.body.style.getPropertyValue('--page-scale'))||zoom;
       const expected=start.left+(parseFloat(style.paddingLeft)+5*parseFloat(style.fontSize))*scale;
-      const value={day,text:sample.condition.textContent,right:box.right,expected,rankBefore:[before.x,before.y],rankAfter:[after.x,after.y],color:getComputedStyle(sample.condition).color};
+      const order=sample.rank.closest('.meeting-order');
+      const orderBox=order.getBoundingClientRect();
+      const flagSlots=[...order.querySelectorAll('.meeting-back')].map(flag=>[flag.textContent,getComputedStyle(flag).gridColumnStart]);
+      const value={
+       day,right:box.right,expected,rankBefore:[before.x,before.y],rankAfter:[after.x,after.y],
+       color:getComputedStyle(sample.condition).color,
+       fixed:document.body.dataset.raceCardLayout==='20261211',
+       conditionLeft:box.left,orderRight:orderBox.right,rankSlot:getComputedStyle(sample.rank).gridColumnStart,
+       orderColumns:getComputedStyle(order).gridTemplateColumns,flagSlots,
+      };
       sample.result.dataset.meetingDay=originalDay;sample.condition.textContent=originalText;
       return value;
      });
     });
     assert.equal(values.length,2,'A populated result row is needed for the alignment fixture');
-    for(const value of values){assert.ok(Math.abs(value.right-value.expected)<.4,JSON.stringify(value));assert.deepEqual(value.rankAfter,value.rankBefore);assert.equal(value.color,'rgb(211, 47, 47)');}
+    for(const value of values){
+     if(value.fixed){
+      assert.equal(value.orderColumns,'5px 8px 4.5px 4.5px');
+      assert.equal(value.rankSlot,'2');
+      assert.ok(Math.abs(value.conditionLeft-value.orderRight)<.4,JSON.stringify(value));
+      for(const [flag,slot] of value.flagSlots)assert.equal(slot,{S:'1',H:'3',B:'4'}[flag]);
+     }else assert.ok(Math.abs(value.right-value.expected)<.4,JSON.stringify(value));
+     assert.deepEqual(value.rankAfter,value.rankBefore);
+     assert.equal(value.color,'rgb(211, 47, 47)');
+    }
     return values.length;
    }
    const mobileControls=await checkControls();

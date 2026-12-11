@@ -4,6 +4,7 @@
   const root = document.getElementById('rows');
   if (!root || document.body.dataset.raceResults !== 'true' || typeof races === 'undefined') return;
   const all = document.body.dataset.raceResultsAll === 'true';
+  const compactResults = all || document.body.dataset.raceCardLayout === '20261211';
   const current = new Map(races.map(race => [race.source,race]));
   const states = new Map();
   const queue = [];
@@ -84,6 +85,32 @@
     }
     table.append(body);return table;
   }
+  function resultLineup(race, rows) {
+    const lineup = element('div','race-result-lineup');
+    lineup.setAttribute('role','group');
+    lineup.setAttribute('aria-label','並び順の車番と着順');
+    const ranks = new Map(rows.map(row => [row.no,row.rank]));
+    for (const line of race.groups) {
+      const group = element('div','race-result-line');
+      for (const unit of line) {
+        const contest = unit.type === 'contest' ? element('div','race-result-contest') : null;
+        if (contest) {
+          contest.setAttribute('aria-label','競り');
+          group.append(contest);
+        }
+        for (const number of unit.riders) {
+          const rider = element('div','race-result-lineup-rider');
+          const rank = ranks.get(number) || '';
+          const placing = element('span','race-result-lineup-rank',rank);
+          if (/^[123]$/.test(rank)) placing.classList.add('race-result-podium');
+          rider.append(placing,element('span','race-result-car c'+number,String(number)));
+          (contest || group).append(rider);
+        }
+      }
+      lineup.append(group);
+    }
+    return lineup;
+  }
   function payoutTable(payments) {
     if (!Object.values(payments).some(items=>items.length)) return null;
     const table = element('table','race-result-payout-table');
@@ -117,6 +144,44 @@
     }
     table.append(body);return table;
   }
+  function compactPayoutTable(payments) {
+    if (!Object.values(payments).some(items => items.length)) return null;
+    const table = element('table','race-result-payout-table race-result-payout-compact');
+    table.setAttribute('aria-label','レースの払戻金');
+    const body = element('tbody');
+    const labels = {exacta:'2車単',quinella:'2車複',trifecta:'3連単',wide:'ワイド'};
+    const wideKey = ({combination}) => {
+      const pair = /^([1-9])[=-]([1-9])$/.exec(combination);
+      return pair ? 10*Math.min(+pair[1],+pair[2])+Math.max(+pair[1],+pair[2]) : 100;
+    };
+    const wide = [...payments.wide].sort((a,b) => wideKey(a)-wideKey(b));
+    function amount(type, item) {
+      const cell = element('td','race-result-yen',item ? item.yen+'円' : '');
+      cell.dataset.betType = type;
+      if (item) cell.setAttribute('aria-label',labels[type]+' '+item.yen+'円');
+      return cell;
+    }
+    for (const [first,second,other,slots] of [
+      ['exacta','quinella',payments.quinella,1], ['trifecta','wide',wide,3],
+    ]) {
+      const count = Math.max(payments[first].length,Math.ceil(other.length/slots));
+      for (let index=0;index<count;index++) {
+        const row = element('tr','race-result-payout');
+        row.dataset.payoutBand = first;
+        const item = payments[first][index];
+        const popularity = item?.popularity;
+        const popular = first === 'exacta' && Number.isInteger(popularity) && popularity >= 1 && popularity <= 72;
+        row.append(element('td','race-result-combination',item?.combination || ''),amount(first,item),
+          element('td','race-result-popularity',popular ? popularity+'番人気' : ''));
+        for (let slot=0;slot<3;slot++) {
+          row.append(amount(second,slot<slots ? other[index*slots+slot] : undefined));
+        }
+        body.append(row);
+      }
+    }
+    table.append(body);
+    return table;
+  }
   function paint(row) {
     const source = sourceFor(row), value = states.get(source), cell = row.querySelector('.race-results-cell');
     if (!value || !cell) return;
@@ -128,9 +193,13 @@
     if (value.value) {
       const payload = value.value;
       panel.title = '楽天Kドリームス '+payload.observed_at;
-      if (payload.rows.length) panel.append(resultTable(payload));
-      if (document.body.dataset.resultPayouts === 'aligned-20261122') {
-        const payouts = payoutTable(payload.payouts);
+      if (payload.rows.length) {
+        const race = current.get(source);
+        if (compactResults && race.groups?.length) panel.append(resultLineup(race,payload.rows));
+        panel.append(resultTable(payload));
+      }
+      if (compactResults || document.body.dataset.resultPayouts === 'aligned-20261122') {
+        const payouts = compactResults ? compactPayoutTable(payload.payouts) : payoutTable(payload.payouts);
         if (payouts) panel.append(payouts);
       } else {
         for (const [type,label] of [['exacta','2車単'],['trifecta','3連単']]) {

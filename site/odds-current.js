@@ -4,6 +4,7 @@
   const root = document.getElementById('rows');
   if (!root) return;
   const autoOdds = document.body.dataset.autoOdds === 'true';
+  const rankColors = document.body.dataset.raceCardLayout === '20261211';
   const openPanels = new WeakMap();
   let savedPayload = null, savedRequest = null, lastFeedAttempt = 0;
   let configPromise;
@@ -94,6 +95,18 @@
   }
   const formatOdds = value => value >= 100 ? String(Math.floor(value)) : value.toFixed(1);
   const shadeClass = value => value >= 300 ? ' exacta-extreme' : value >= 200 ? ' exacta-very-high' : value >= 100 ? ' exacta-high' : '';
+  function topRanks(entries, direction) {
+    const sorted = [...entries].filter(([,value]) => Number.isFinite(value))
+      .sort((a,b) => direction * (a[1] - b[1]));
+    const ranks = new Map();
+    let rank = 0;
+    for (const [index, [number, value]] of sorted.entries()) {
+      if (index === 0 || value !== sorted[index - 1][1]) rank = index + 1;
+      if (rank > 3) break;
+      ranks.set(number, rank);
+    }
+    return ranks;
+  }
   function matrix(data, numbers, names, scores) {
     const values = new Map(data.odds.map(item => [item.first + '-' + item.second, item.value]));
     const minimums = new Map();
@@ -108,6 +121,7 @@
         ? 1 / prices.reduce((sum, price) => sum + 1 / price, 0) : null];
     }));
     const favorite = Math.min(...[...combinedOdds.values()].filter(value => value !== null));
+    const oddsRanks = rankColors ? topRanks(combinedOdds, 1) : new Map();
     const table = element('table', 'exacta-matrix');
     table.dataset.observedAt = data.observed_at;
     table.append(element('caption', '', '二車単 · 列1着／行2着 · 得点／単勝想定'));
@@ -124,6 +138,7 @@
         const originalScore = scores.get(number);
         const score = element('span', 'exacta-score ' + (originalScore?.className || 'score'), originalScore?.value || '—');
         score.title = number + ' ' + name + 'の競走得点（出走表と同じ表示）';
+        if (originalScore?.rank) score.dataset.raceMetricRank = originalScore.rank;
         label.append(score);
         const combined = combinedOdds.get(number);
         const summary = element('span', 'exacta-synthetic' + (combined === null ? '' : shadeClass(combined)) +
@@ -131,6 +146,7 @@
         summary.title = number + ' ' + name + 'の1着固定・2着全通り。払戻金がそろうように賭け金を配分した理論上の合成倍率（100円単位への丸めなし）。' +
           (combined === null ? '未発売・対象外の組合せがあるため計算しません。' : '計算式：1 ÷ Σ(1 ÷ 二車単オッズ)。実売の単勝オッズではありません。');
         summary.setAttribute('aria-label', number + '番の理論合成オッズ ' + (combined === null ? '計算不可' : formatOdds(combined) + '倍'));
+        if (oddsRanks.has(number)) summary.dataset.raceMetricRank = oddsRanks.get(number);
         label.append(summary);
       }
       label.append(element('span', 'exacta-number c' + number, number));
@@ -196,9 +212,17 @@
     const race = typeof races === 'undefined' ? null : races.find(race => new URL(race.source).pathname === raceKey);
     const names = new Map(race ? race.players.map(player => [player.no, player.name]) :
       [...row.querySelectorAll('.rider')].map(rider => [Number(rider.querySelector('.car')?.textContent), rider.querySelector('.name')?.textContent || '']));
-    const scores = new Map([...row.querySelectorAll('.rider')].map(rider => {
-      const score = rider.querySelector('.score');
-      return [Number(rider.querySelector('.car')?.textContent), {value: score?.textContent, className: score?.className}];
+    const scoreNodes = new Map([...row.querySelectorAll('.lineup .rider')].map(rider =>
+      [Number(rider.querySelector('.car')?.textContent), rider.querySelector('.score')]));
+    const rawScores = new Map(race?.players.map(player => [player.no, player.rawScore]));
+    const scoreRanks = rankColors ? topRanks([...scoreNodes].map(([number, node]) => {
+      const displayed = node?.textContent.trim();
+      return [number, rawScores.get(number) ?? (displayed ? Number(displayed) : null)];
+    }), -1) : new Map();
+    const scores = new Map([...scoreNodes].map(([number, score]) => {
+      const rank = scoreRanks.get(number);
+      if (score && rank) score.dataset.raceMetricRank = rank;
+      return [number, {value: score?.textContent, className: score?.className, rank}];
     }));
     return {lineup, raceKey, numbers, names, scores};
   }

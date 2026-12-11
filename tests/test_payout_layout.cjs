@@ -5,7 +5,7 @@ const directory=path.resolve(process.argv[2]||'public'),prefix='https://itaingtr
 const html=fs.readFileSync(path.join(directory,'index.html'),'utf8');
 const races=JSON.parse(/const races=(.*);\nconst body=/.exec(html)[1]);
 const day=/data-all-results-date="(\d+)"/.exec(html)[1];
-const payouts={exacta:[{combination:'9-2',yen:1650}],trifecta:[{combination:'9-2-3',yen:16000}],quinella:[{combination:'2=9',yen:800}],wide:[{combination:'2=3',yen:600},{combination:'2=9',yen:1200},{combination:'3=9',yen:560}]};
+const payouts={exacta:[{combination:'9-2',yen:1650,popularity:1}],trifecta:[{combination:'9-2-3',yen:16000}],quinella:[{combination:'2=9',yen:800}],wide:[{combination:'3=9',yen:560},{combination:'9=2',yen:1200},{combination:'2=3',yen:600}]};
 (async()=>{
  const launch={headless:true,args:['--no-sandbox','--disable-dev-shm-usage']};
  let browser;
@@ -42,10 +42,10 @@ const payouts={exacta:[{combination:'9-2',yen:1650}],trifecta:[{combination:'9-2
     return {text:table.textContent,table:getComputedStyle(table).display,rows:[...table.rows].map(row=>({display:getComputedStyle(row).display,cells:[...row.cells].map(cell=>({text:cell.textContent,...textBox(cell),align:getComputedStyle(cell).textAlign,border:getComputedStyle(cell).borderWidth}))})),overflow:getComputedStyle(table.parentElement).overflowX};
    });
    assert.equal(geometry.table,'table');assert.equal(geometry.rows.length,2);
-   assert.deepEqual(geometry.rows.map(row=>row.cells.map(cell=>cell.text)),[['2車単','9-2','1650円','2車複','2-9','800円','','','',''],['3連単','9-2-3','16000円','ワイド','2-3','600円','2-9','1200円','3-9','560円']]);
-   for(const row of geometry.rows){assert.equal(row.display,'table-row');for(const cell of row.cells)assert.equal(cell.border,'0px');for(const index of [2,5,7,9]){const cell=row.cells[index];assert.equal(cell.align,'right');if(cell.text)assert.ok(cell.left-row.cells[index-1].right>=10,JSON.stringify(row));}}
-   assert.ok(Math.abs(geometry.rows[0].cells[2].right-geometry.rows[1].cells[2].right)<.5);
-   assert.ok(Math.abs(geometry.rows[0].cells[5].right-geometry.rows[1].cells[5].right)<.5);
+   assert.deepEqual(geometry.rows.map(row=>row.cells.map(cell=>cell.text)),[['9-2','1650円','1番人気','800円','',''],['9-2-3','16000円','','600円','1200円','560円']]);
+   for(const row of geometry.rows){assert.equal(row.display,'table-row');for(const cell of row.cells)assert.equal(cell.border,'0px');for(const index of [1,3,4,5])assert.equal(row.cells[index].align,'right');}
+   assert.ok(Math.abs(geometry.rows[0].cells[1].right-geometry.rows[1].cells[1].right)<.5);
+   assert.ok(Math.abs(geometry.rows[0].cells[3].right-geometry.rows[1].cells[3].right)<.5);
    assert.doesNotMatch(geometry.text,/,/);assert.equal(geometry.overflow,'visible');
    await table.evaluate(node=>node.scrollIntoView({block:'center',inline:'start',behavior:'instant'}));
    await page.screenshot({path:'/tmp/lineup2-payouts-'+width+'.png'});
