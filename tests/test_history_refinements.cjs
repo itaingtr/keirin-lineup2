@@ -6,9 +6,6 @@ const directory=path.resolve(process.argv[2]||'public');
 let target='index.html';
 const parseCard=name=>JSON.parse(/const races=(.*);\nconst body=/.exec(fs.readFileSync(path.join(directory,name),'utf8'))[1]);
 let races=parseCard(target);
-// A first-day top legitimately has no prior rides. Keep the checked real
-// cross-day regression available without blocking those new cards.
-if(!races.some(r=>r.players.some(p=>p.meetingResults?.length))){target='line20261116.html';races=parseCard(target);}
 const cardDate=race=>{
  const start=String(race?.meetingStart||'');
  if(!/^\d{8}$/.test(start))return '';
@@ -20,6 +17,23 @@ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric
 if(races[0]&&cardDate(races[0])>today){
  const todayCard='line'+today+'.html';
  if(fs.existsSync(path.join(directory,todayCard))){target=todayCard;races=parseCard(target);}
+}
+// Prefer a recent cross-day card so a first-day top still checks the current layout.
+function hasSharedPrior(card){
+ const firstCars=new Map();
+ for(const race of card)for(const player of race.players)for(const result of player.meetingResults||[]){
+  if(!result.start_source_url)continue;
+  if(firstCars.has(result.start_source_url)&&firstCars.get(result.start_source_url)!==result.car_number)return true;
+  firstCars.set(result.start_source_url,result.car_number);
+ }
+ return false;
+}
+if(!hasSharedPrior(races)){
+ const dates=fs.readdirSync(directory).filter(name=>/^line\d{8}\.html$/.test(name)&&name.slice(4,12)>='20261116'&&name.slice(4,12)<=today).sort().reverse();
+ for(const name of dates){
+  const card=parseCard(name);
+  if(hasSharedPrior(card)){target=name;races=card;break;}
+ }
 }
 const previous=new Map();let mismatch;
 for(const race of races)for(const player of race.players)for(const item of player.meetingResults||[]){
