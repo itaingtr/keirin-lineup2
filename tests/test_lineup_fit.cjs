@@ -23,7 +23,9 @@ if(cardDate(parse(currentHTML)[0])>today){
  const todayCard=path.join(directory,'line'+today+'.html');
  if(fs.existsSync(todayCard))currentHTML=fs.readFileSync(todayCard,'utf8');
 }
-const original=parse(currentHTML),sevenVenue=original.find(r=>r.players.length===7).venue;
+const original=parse(currentHTML);
+const sevenVenue=original.find(r=>r.players.length===7 &&
+ original.every(other=>other.venue!==r.venue||other.players.length===7))?.venue;
 const waitLayout=page=>page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
 function altered(html,mode){
  if(mode==='seven')return html.replace('<input id="search"','<input value="'+sevenVenue+'" id="search"');
@@ -66,7 +68,7 @@ async function geometry(page,width){
  else if(process.env.CHROME_PATH)browser=await chromium.launch({...launch,executablePath:process.env.CHROME_PATH});
  else{try{browser=await chromium.launch({...launch,channel:'chrome'});}catch{browser=await chromium.launch({...launch,executablePath:'/usr/bin/chromium'});}}
  try{
-  const cases=browserName==='webkit'?[{width:393,mode:'mixed'},{width:414,mode:'mixed'},{width:414,mode:'ios16'},{width:320,mode:'mixed'}]:[...([280,320,360,375,390,393,414,428,640,900].map(width=>({width,mode:'mixed'}))),...([320,393,414].map(width=>({width,mode:'seven'}))),...(['contest','singles'].flatMap(mode=>[320,414].map(width=>({width,mode})))),{width:414,mode:'ios16'}];
+ const cases=browserName==='webkit'?[{width:393,mode:'mixed'},{width:414,mode:'mixed'},{width:414,mode:'ios16'},{width:320,mode:'mixed'}]:[...([280,320,360,375,390,393,414,428,640,900].map(width=>({width,mode:'mixed'}))),...(sevenVenue?[320,393,414].map(width=>({width,mode:'seven'})):[]),...(['contest','singles'].flatMap(mode=>[320,414].map(width=>({width,mode})))),{width:414,mode:'ios16'}];
   for(const {width,mode} of cases){
    const html=altered(currentHTML,mode),races=parse(html),bySource=new Map(races.map(r=>[r.source,r]));
    const feed={results:races.map(r=>({ok:true,snapshot:{provider:'kdreams',parser_version:2,race_key:new URL(r.source).pathname,bet_type:'exacta',status:'snapshot',observed_at:new Date().toISOString(),odds:r.players.flatMap(a=>r.players.filter(b=>b.no!==a.no).map(b=>({first:a.no,second:b.no,value:a.no*10+b.no+.125})))}}))};
