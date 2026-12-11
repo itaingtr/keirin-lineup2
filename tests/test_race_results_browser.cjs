@@ -89,7 +89,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
     await page.screenshot({path:screenshot.replace(/\.png$/,'-footer.png')});
    }
    const venueNames=await page.locator('#venue-nav a').allTextContents();
-   assert.deepEqual(venueNames,['立川','富山','川崎','別府','全結果']);
+   assert.deepEqual(venueNames,['立川','富山','川崎','別府','全結果','決勝']);
    assert.ok((await page.locator('.yesterday-button').getAttribute('href')).endsWith('/line20261114.html'));
    if(fs.existsSync(path.join(directory,'line20261116.html'))){
     await tap(page.locator('.tomorrow-button'));await page.waitForURL(/\/line20261116\.html$/);await compactNavigation('20261116');
