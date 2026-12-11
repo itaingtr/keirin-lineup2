@@ -12,6 +12,7 @@ const media=JSON.parse(fs.readFileSync(path.join(publicDir,'data',day,'media.jso
 const usesRakuten=day>='20261030';
 const usesConditions=day>='20261102';
 const usesRiderAppearance=day>='20261103';
+const purpleConditions=html.includes('data-race-card-layout="20261211"');
 const usesCompact=html.includes('data-history-layout="compact-20261113"');
 const usesDirect=html.includes('data-replay-links="mp4"');
 const directUrl=(code,date,grade,race)=>'https://wm.st.keirin.jp/wm-keirin'+code+'/'+date+'-'+code+'-'+String(grade).padStart(2,'0')+'-'+String(race).padStart(2,'0')+'-01-00.mp4';
@@ -177,7 +178,10 @@ const activeWindows=[];
       assert.equal(s.textContent,usesOfficial&&player.stats[0]===0?'':String(player.stats[0]));
       const back=rider.querySelector('.stats').firstElementChild;assert.ok(back.classList.contains('stat-b')||back.classList.contains('stat-b-zero'));assert.equal(back.textContent,String(player.stats[1]));
       assert.equal(window.getComputedStyle(back).fontSize,'10px');assert.equal(window.getComputedStyle(back).fontWeight,'400');
-      assert.equal(window.getComputedStyle(today).fontSize,'8px');assert.equal(window.getComputedStyle(today).fontWeight,'400');assert.equal(window.getComputedStyle(today).color,'rgb(211, 47, 47)');
+      const conditionStyle=window.getComputedStyle(today);
+      assert.equal(conditionStyle.fontSize,'8px');
+      assert.equal(conditionStyle.fontWeight,purpleConditions?'850':'400');
+      assert.equal(conditionStyle.color,purpleConditions?'rgb(123, 44, 191)':'rgb(211, 47, 47)');
       for(const flag of rider.querySelectorAll('.meeting-back')){assert.equal(window.getComputedStyle(flag).fontSize,wideRiders?'6px':'8px');assert.equal(window.getComputedStyle(flag).fontWeight,'400');}
       for(const timing of rider.querySelectorAll('.meeting-time'))assert.equal(window.getComputedStyle(timing).fontSize,'8px');
      }

@@ -20,6 +20,7 @@ APPEARANCE_STYLE = '''<style id="rider-appearance-style">
 PURPLE_CONDITION_STYLE = '''<style id="purple-condition-style">
 body[data-race-card-layout="20261211"] .lineup .condition-history,
 body[data-race-card-layout="20261211"] .lineup .condition-today,
+body[data-race-card-layout="20261211"] .lineup .previous-condition,
 body[data-race-card-layout="20261211"] .condition-note strong,
 body[data-race-card-layout="20261211"] .condition-message:not(.is-error){color:#7b2cbf;font-weight:850}
 </style>'''

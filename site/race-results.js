@@ -95,7 +95,7 @@
     lineup.setAttribute('role','group');
     lineup.setAttribute('aria-label','並び順の予想印と着順と車番');
     const ranks = new Map(rows.map(row => [row.no,row.rank]));
-    const marks = new Map(race.players.map(player => [player.no,player.mark || '']));
+    const marks = new Map(race.players.map(player => [player.no,player.absent ? '欠' : player.mark || '']));
     for (const line of race.groups) {
       const group = element('div','race-result-line');
       for (const unit of line) {
