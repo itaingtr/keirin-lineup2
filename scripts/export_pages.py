@@ -1,10 +1,11 @@
 """Export verified cards as public, flat GitHub Pages files."""
 import argparse
 from datetime import datetime,timezone
-import hashlib
 import json
 from pathlib import Path
 import re
+from display_json import encode
+from public_assets import publish_asset
 from published_card import parse_page
 from venues import identity
 from rakuten_marks import CUTOVER, validate_marks
@@ -208,18 +209,17 @@ def daily_previous_page(site,output,page,day):
         content=(Path(site)/name).read_bytes()
         from direct_replay import history_asset
         name,content=history_asset(name,content,day)
-        version=hashlib.sha256(content).hexdigest()[:12]
-        (Path(output)/name).write_bytes(content)
+        url = publish_asset(output, name, content)
         if name.endswith('.css'):
-            tag=f'<link rel="stylesheet" href="{BASE}{name}?v={version}">'
+            tag=f'<link rel="stylesheet" href="{url}">'
             page=page.replace('</head>',tag+'</head>',1)
         else:
-            tag=f'<script src="{BASE}{name}?v={version}"></script>'
+            tag=f'<script src="{url}"></script>'
             page=page.replace('</body>',tag+'</body>',1)
     relative='data/'+day+'/previous-daily.json'
     destination=Path(output)/relative
     destination.parent.mkdir(parents=True,exist_ok=True)
-    destination.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n')
+    destination.write_text(encode(data))
     return page,{'target_date':data['target_date'],'data_path':relative,**data.get('summary',{})}
 
 
@@ -238,6 +238,21 @@ def _history_layers(site,output,page,day,*,allow_missing=False):
     return page,*results
 
 
+def render_daily_card(site, output, source, directory, day, *, allow_missing_history=False):
+    """Apply the shared render sequence to a checked card and its display assets."""
+    from history_refinements import apply as refine_history
+    from race_results_page import apply as apply_race_results
+
+    marks = json.loads((directory / 'rakuten-marks.json').read_text()) if day >= CUTOVER else None
+    identities = json.loads((directory / 'rider-identities.json').read_text()) if day >= CONDITION_CUTOVER else None
+    details_path = directory / 'rider-details.json'
+    details = json.loads(details_path.read_text()) if details_path.exists() else None
+    page = public_html(source, day, marks, identities, details)
+    page, previous, ten = _history_layers(site, output, page, day, allow_missing=allow_missing_history)
+    page = apply_race_results(page, site, output, day)
+    return refine_history(page, site, output, day), previous, ten
+
+
 def export(site,output,repository=REPOSITORY,*,allow_missing_current_history=False):
     site,output=Path(site),Path(output)
     output.mkdir(parents=True,exist_ok=True)
@@ -249,44 +264,40 @@ def export(site,output,repository=REPOSITORY,*,allow_missing_current_history=Fal
         else:
             (output/name).write_bytes((site/name).read_bytes())
     current=(site/'index.html').read_text();current_day=page_date(current)
-    dates=[];daily_reports={}
+    dates = []
+    current_export = None
     for directory in sorted(site.iterdir()):
         match=re.fullmatch(r'line(\d{8})\.html',directory.name)
         if not match or not (directory/'index.html').is_file():continue
-        day=match[1];dates.append(day)
-        page=(directory/'index.html').read_text()
-        marks=json.loads((directory/'rakuten-marks.json').read_text()) if day>=CUTOVER else None
-        identities=json.loads((directory/'rider-identities.json').read_text()) if day>=CONDITION_CUTOVER else None
-        details=json.loads((directory/'rider-details.json').read_text()) if (directory/'rider-details.json').exists() else None
-        rendered,previous,ten_daily=_history_layers(site,output,public_html(page,day,marks,identities,details),day,
-            allow_missing=allow_missing_current_history and day==current_day)
-        from race_results_page import apply as apply_race_results
-        rendered=apply_race_results(rendered,site,output,day)
-        from history_refinements import apply as refine_history
-        rendered=refine_history(rendered,site,output,day)
-        if previous is not None:daily_reports[day]=previous
-        (output/('line'+day+'.html')).write_text(rendered)
+        day = match[1]
+        dates.append(day)
+        source = (directory / 'index.html').read_text()
+        allow_missing = allow_missing_current_history and day == current_day
+        rendered, previous, ten_daily = render_daily_card(
+            site, output, source, directory, day, allow_missing_history=allow_missing)
+        if day == current_day:
+            current_export = (rendered, previous, ten_daily)
+            if source != current:
+                # The stored root can differ in markup the export normalizes.
+                # Keep checking that both sources produce the same public page.
+                current_export = render_daily_card(
+                    site, output, current, directory, day, allow_missing_history=allow_missing)
+                if current_export[0] != rendered:
+                    raise ValueError('Root and current date page must be identical')
+        (output / f'line{day}.html').write_text(rendered)
         assets=output/'data'/day;assets.mkdir(parents=True,exist_ok=True)
         for file in directory.glob('*.json'):
             # These are existing public display fields, never raw source backups.
             (assets/file.name).write_bytes(file.read_bytes())
         if day>='20261025':
-            providers={identity(r['source'])['provider'] for r in parse_page(page)}
+            providers={identity(r['source'])['provider'] for r in parse_page(source)}
             prefix='fallback/kdreams/exacta' if providers=={'kdreams'} else 'fallback/exacta'
             endpoint='https://raw.githubusercontent.com/'+repository+'/odds-diagnostics/'+prefix+'/'+day+'/latest.json'
             (assets/'odds-config.json').write_text(json.dumps({'endpoint':endpoint},separators=(',',':')))
-    if current_day not in dates:raise ValueError('Current dated page is missing')
-    marks=json.loads((site/('line'+current_day+'.html')/'rakuten-marks.json').read_text()) if current_day>=CUTOVER else None
-    identities=json.loads((site/('line'+current_day+'.html')/'rider-identities.json').read_text()) if current_day>=CONDITION_CUTOVER else None
-    details_path=site/('line'+current_day+'.html')/'rider-details.json'
-    details=json.loads(details_path.read_text()) if details_path.exists() else None
-    page=public_html(current,current_day,marks,identities,details)
-    page,previous,ten_daily=_history_layers(site,output,page,current_day,allow_missing=allow_missing_current_history)
-    page=apply_race_results(page,site,output,current_day)
-    page=refine_history(page,site,output,current_day)
-    (output/'index.html').write_text(page)
-    if (output/('line'+current_day+'.html')).read_text()!=page:
-        raise ValueError('Root and current date page must be identical')
+    if current_export is None:
+        raise ValueError('Current dated page is missing')
+    page, previous, ten_daily = current_export
+    (output / 'index.html').write_text(page)
     calendar=export_calendar(site,output,dates,current_day,BASE)
     from race_results_page import OFFICIAL_CUTOVER as RESULTS_CUTOVER,export_all_results
     race_results=export_all_results(site,output,dates) if current_day>=RESULTS_CUTOVER else None

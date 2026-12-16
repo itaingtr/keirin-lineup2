@@ -5,12 +5,10 @@ import json
 from pathlib import Path
 import re
 
+from display_json import encode
+from public_assets import asset_version
 from published_card import parse_page
 from rider_history import read_index, read_player
-
-
-def encode(data):
-    return json.dumps(data, ensure_ascii=False, separators=(',', ':'), allow_nan=False)+'\n'
 
 
 def recent_meetings(meetings):
@@ -68,7 +66,7 @@ def export_search(site, output):
     for name in ('search.css', 'model.js', 'search-model.js', 'search.js'):
         asset = site/'daily-results'/name
         if asset.is_file():
-            version = hashlib.sha256(asset.read_bytes()).hexdigest()[:12]
+            version = asset_version(asset.read_bytes())
             search_page = search_page.replace('./'+name+'"', './'+name+'?v='+version+'"')
     (destination/'index.html').write_text(search_page)
     # A confirmed example identity also permits its on-demand official profile

@@ -5,11 +5,14 @@ import hashlib
 import json
 from pathlib import Path
 
+from display_json import encode
+
+
 PREFIX='fallback/publication'
 
 
 def card_digest(card):
-    payload=json.dumps(card,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n'
+    payload=encode(card)
     return hashlib.sha256(payload.encode()).hexdigest()
 
 

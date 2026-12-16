@@ -12,6 +12,7 @@ import re
 from copy import deepcopy
 from datetime import datetime,timezone
 
+from display_json import encode
 from previous_flags import enrich
 from previous_meetings import collect
 from published_card import parse_page
@@ -19,10 +20,6 @@ from venues import identity
 
 CUTOVER = '20261110'
 PREFIX = 'previous-daily'
-
-
-def encode(value):
-    return json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False) + '\n'
 
 
 def _day(value):

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 from zoneinfo import ZoneInfo
+from display_json import encode
 from collect_sources import collect,require
 from render_races import render,validate
 from published_card import git_read,read_published
@@ -61,12 +62,12 @@ def display_card(dataset,feed,known_dates=()):
     media={'schema_version':1,'provider':provider,'target_date':target.isoformat(),
            'checked_at':feed['checked_at'],'races':[{'source_url':r['source'],
            'players':[{k:p[k] for k in ('no','name','mark')} for p in r['players']]} for r in races]}
-    encode=lambda value:json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False)
+    encode_asset = lambda value:json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False)
     feed['target_date']=target.isoformat()
     return {'schema_version':1,'provider':provider,'target_date':target.isoformat(),
             'checked_at':feed['checked_at'],'html':page,
-            'assets':{'media.json':encode(media),'odds-config.json':encode({'endpoint':'./odds.json'}),
-                      'odds.json':encode(feed)},
+            'assets':{'media.json':encode_asset(media),'odds-config.json':encode_asset({'endpoint':'./odds.json'}),
+                      'odds.json':encode_asset(feed)},
             'summary':{'races':len(races),'riders':sum(len(r['players']) for r in races),
                        'excluded_meetings':dataset.get('excluded_meetings',{}),
                        'odds_collected':False,'database_writes':0}}
@@ -99,7 +100,7 @@ def main():
     compact=target.strftime('%Y%m%d');prefix='fallback/cards/'+compact
     path=prefix+'/runs/'+args.run_key+'.json'
     require(git_read(args.previous_ref,path,optional=True) is None,'Immutable card run already exists')
-    payload=(json.dumps(card,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n').encode()
+    payload=encode(card).encode()
     pointer={'schema_version':1,'provider':'winticket','target_date':target.isoformat(),
              'revision':args.run_key,'path':path,'sha256':hashlib.sha256(payload).hexdigest(),
              'checked_at':card['checked_at']}

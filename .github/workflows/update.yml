@@ -53,47 +53,23 @@ jobs:
             --work /tmp/lineup2-publication
       - name: Verify actual public pages, rider links and paired odds
         if: steps.update.outputs.publish == 'true'
+        env:
+          NODE_PATH: /tmp/lineup2-qa/node_modules
         run: |
           npm install --prefix /tmp/lineup2-qa --no-audit --no-fund jsdom@26.1.0
-          NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_pages.cjs /tmp/lineup2-publication/report.json
-          NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_contest_odds.cjs
-          NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_odds_polling.cjs
-          NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_contest_odds.cjs public
-          NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_odds_polling.cjs public
-          NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_odds_overlay.cjs public
-          NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_race_results.cjs
-          NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_race_result_payouts.cjs
-          NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_compact_navigation.cjs
-          node tests/test_daily_results.cjs public 20261114
-          DAILY_DATA=$(python3 -c 'import json; r=json.load(open("/tmp/lineup2-publication/report.json")); print((r.get("previous_daily") or {}).get("data_path", ""))')
-          if [ -n "$DAILY_DATA" ]; then
-            NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_previous_meetings.cjs public/index.html "public/$DAILY_DATA"
-          fi
-          if [ -f public/index2.html ]; then
-            PREVIEW_DATA=$(python3 -c 'import json; r=json.load(open("/tmp/lineup2-publication/report.json")); print(r["previous_preview"]["data_path"])')
-            NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_previous_meetings.cjs public/index2.html "public/$PREVIEW_DATA"
-          fi
-          if [ -f public/ten-meetings.js ]; then
-            TEN_DATA=$(python3 -c 'import json; r=json.load(open("/tmp/lineup2-publication/report.json")); print(r["ten_preview"]["ten_data_path"])')
-            NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_ten_meetings.cjs public/index2.html "public/$TEN_DATA"
-          fi
-          TEN_DAILY=$(python3 -c 'import json; r=json.load(open("/tmp/lineup2-publication/report.json")); print((r.get("ten_daily") or {}).get("data_path", ""))')
-          if [ -n "$TEN_DAILY" ]; then
-            NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_ten_meetings.cjs public/index.html "public/$TEN_DAILY"
-          fi
+          bash tests/verify_public_dom.sh public /tmp/lineup2-publication/report.json
       - name: Verify upward odds and unchanged card positions before publishing a code change
         if: steps.update.outputs.publish == 'true' && github.event_name == 'push'
+        env:
+          NODE_PATH: /tmp/lineup2-qa/node_modules
         run: |
           npm install --prefix /tmp/lineup2-qa --no-audit --no-fund playwright-core@1.62.1
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends fonts-noto-cjk
-          NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_history_refinements.cjs public
-          NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_payout_layout.cjs public
-          NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_lineup_fit.cjs public
+          bash tests/verify_public_layout.sh public
           node /tmp/lineup2-qa/node_modules/playwright-core/cli.js install --with-deps webkit
           # Safari実機とは別のWebKitエンジンで414×736を含む画面を検査するにゃ。
-          LAYOUT_BROWSER=webkit NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_history_refinements.cjs public
-          LAYOUT_BROWSER=webkit NODE_PATH=/tmp/lineup2-qa/node_modules node tests/test_lineup_fit.cjs public
+          LAYOUT_BROWSER=webkit bash tests/verify_public_layout.sh public
       - name: Configure GitHub Pages
         if: steps.update.outputs.publish == 'true'
         uses: actions/configure-pages@v5

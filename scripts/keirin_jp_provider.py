@@ -9,12 +9,12 @@ from http.cookiejar import CookieJar
 import json
 import re
 import time
-import unicodedata
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
+from source_http import compact_text
 from venues import identity
 from meeting_history import validate_history
 
@@ -31,7 +31,7 @@ def require(condition, message):
 
 def compact(value):
     require(isinstance(value, str), 'Expected official text')
-    return re.sub(r'\s+', '', unicodedata.normalize('NFKC', value))
+    return compact_text(value)
 
 
 def program_url(code, day):

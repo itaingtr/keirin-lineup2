@@ -1,6 +1,5 @@
 """K Dreams exacta snapshots, isolated from retained legacy-provider feeds."""
 from datetime import datetime, timedelta, timezone
-import json
 import math
 from pathlib import Path
 import re
@@ -8,6 +7,7 @@ import time
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
+from display_json import encode
 from venues import identity
 
 PROVIDER = 'kdreams'
@@ -151,7 +151,7 @@ def stage_feed(feed, target, run_key, output):
     feed = {**feed, 'target_date': target}
     prefix = Path(output) / ODDS_PREFIX / target.replace('-', '')
     (prefix / 'runs').mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(feed, ensure_ascii=False, separators=(',', ':'), allow_nan=False) + '\n'
+    payload = encode(feed)
     with (prefix / 'runs' / (run_key + '.json')).open('x') as handle:
         handle.write(payload)
     path = prefix / 'latest.json'

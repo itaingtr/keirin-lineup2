@@ -1,29 +1,23 @@
 """Read only published K Dreams prediction marks, matching every car and rider."""
 from datetime import datetime, timezone
-import json
 from pathlib import Path
 import re
 import time
-import unicodedata
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from source_http import Document, cells
+
+from display_json import encode
+from kdreams_provider import MARKS, RIDER
+from source_http import compact_text as compact, Document, cells
 from venues import identity, VENUES
 
 CUTOVER = '20261030'
-MARKS = ('', '◎', '○', '◯', '▲', '△', '×', '注', '☆', '★', '穴')
-PREFECTURES = '北海道 青森 岩手 宮城 秋田 山形 福島 茨城 栃木 群馬 埼玉 千葉 東京 神奈川 新潟 富山 石川 福井 山梨 長野 岐阜 静岡 愛知 三重 滋賀 京都 大阪 兵庫 奈良 和歌山 鳥取 島根 岡山 広島 山口 徳島 香川 愛媛 高知 福岡 佐賀 長崎 熊本 大分 宮崎 鹿児島 沖縄 外国'.split()
-RIDER = re.compile(r'(.+?)(?:' + '|'.join(PREFECTURES) + r')/\d+/(\d+)')
 
 
 def require(condition, message):
     if not condition:
         raise ValueError(message)
-
-
-def compact(value):
-    return re.sub(r'\s+', '', unicodedata.normalize('NFKC', value))
 
 
 def race_url(race):
@@ -148,7 +142,7 @@ def stage_marks(data, run_key, output):
     require(re.fullmatch(r'run-\d+-\d+', run_key), 'Invalid prediction run key')
     prefix = Path(output) / 'fallback/marks' / data['target_date'].replace('-', '')
     runs = prefix / 'runs';runs.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(data, ensure_ascii=False, separators=(',', ':'), allow_nan=False) + '\n'
+    payload = encode(data)
     with (runs / (run_key + '.json')).open('x') as handle:
         handle.write(payload)
     (prefix / 'latest.json').write_text(payload)

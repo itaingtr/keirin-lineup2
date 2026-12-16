@@ -12,16 +12,14 @@ from pathlib import Path
 import re
 from urllib.parse import parse_qsl,urlsplit
 
+from display_json import encode
+from public_assets import asset_version
 from previous_daily import _identities,load_daily,validate_data as validate_previous
 from published_card import parse_page
 from venues import VENUES,identity
 
 PREFIX='ten-preview'
 FEATURES=('previous-meetings.css','previous-meetings.js','ten-meetings.css','ten-meetings.js')
-
-
-def encode(value):
-    return json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n'
 
 
 def require(value,message):
@@ -142,7 +140,7 @@ def prepare(card,races,target,run_key,site,*,collector=None):
     page,count=re.subn(r'<body\b','<body data-ten-meetings="true" data-previous-meetings="true"',page,count=1)
     require(count==1,'Ten-preview body is missing')
     for name in FEATURES:
-        version=hashlib.sha256((site/name).read_bytes()).hexdigest()[:12]
+        version=asset_version((site / name).read_bytes())
         page=_asset_link(page,name,version)
     validate(data,page);validate_previous(previous,page)
     relative=PREFIX+'/'+day+'/runs/'+run_key+'.json'
@@ -182,7 +180,7 @@ def export_ten_preview(site,output):
     previous=enrich(previous,site,parse_page(page.decode()))
     rendered=page.decode();output.mkdir(parents=True,exist_ok=True)
     for name in FEATURES:
-        content=(site/name).read_bytes();rendered=_asset_link(rendered,name,hashlib.sha256(content).hexdigest()[:12])
+        content=(site/name).read_bytes();rendered=_asset_link(rendered,name,asset_version(content))
         (output/name).write_bytes(content)
     (output/'index2.html').write_text(rendered)
     data_path='data/'+day+'/previous-meetings.json';ten_data_path='data/'+day+'/ten-meetings.json'

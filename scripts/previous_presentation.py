@@ -3,15 +3,15 @@ from copy import deepcopy
 from datetime import date
 from pathlib import Path
 import re
-import unicodedata
 
+from source_http import compact_text
 from published_card import parse_page
 from venues import identity, VENUES
 
 
 def compact(value):
     if not isinstance(value,str):return ''
-    return re.sub(r'\s+','',unicodedata.normalize('NFKC',value))
+    return compact_text(value)
 
 
 def highlight(race_type,meeting_day):

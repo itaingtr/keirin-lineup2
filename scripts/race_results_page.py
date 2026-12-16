@@ -1,9 +1,9 @@
 """Add read-only, on-demand results without rewriting saved cards or histories."""
-import hashlib
 import json
 from pathlib import Path
 import re
 
+from public_assets import publish_asset
 from published_card import parse_page
 from venues import identity
 
@@ -30,22 +30,17 @@ def apply(page, site, output, day, *, force=False, all_results=False):
         if 'data-all-results-date=' in page:
             raise ValueError('All-results navigation has another date')
         content = (site/NAV_ASSET).read_bytes()
-        (output/NAV_ASSET).write_bytes(content)
-        version = hashlib.sha256(content).hexdigest()[:12]
+        nav_url = publish_asset(output, NAV_ASSET, content)
         page = page.replace('<body', '<body '+marker, 1)
-        page = page.replace('</body>', '<script src="'+BASE+NAV_ASSET+'?v='+version+'"></script></body>', 1)
+        page = page.replace('</body>', '<script src="'+nav_url+'"></script></body>', 1)
     if not force and day < CUTOVER:
         return page
     if 'data-race-results="true"' not in page:
-        versions = {}
-        for name in ASSETS:
-            content = (site/name).read_bytes()
-            (output/name).write_bytes(content)
-            versions[name] = hashlib.sha256(content).hexdigest()[:12]
-        config = BASE+'race-results-config.json?v='+versions['race-results-config.json']
+        urls = {name: publish_asset(output, name, (site / name).read_bytes()) for name in ASSETS}
+        config = urls['race-results-config.json']
         page = page.replace('<body', '<body data-race-results="true" data-race-results-config="'+config+'"', 1)
-        page = page.replace('</head>', '<link rel="stylesheet" href="'+BASE+'race-results.css?v='+versions['race-results.css']+'"></head>', 1)
-        page = page.replace('</body>', '<script src="'+BASE+'race-results.js?v='+versions['race-results.js']+'"></script></body>', 1)
+        page = page.replace('</head>', '<link rel="stylesheet" href="'+urls['race-results.css']+'"></head>', 1)
+        page = page.replace('</body>', '<script src="'+urls['race-results.js']+'"></script></body>', 1)
     if 'data-result-payouts=' not in page:
         page = page.replace('<body', '<body data-result-payouts="aligned-20261122"', 1)
     if all_results:

@@ -4,11 +4,17 @@ from html.parser import HTMLParser
 import json
 import re
 import time
+import unicodedata
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 HOSTS = {'www.winticket.jp', 'www.yen-joy.net'}
+
+
+def compact_text(value):
+    """Normalize the full-width characters and spacing used in race tables."""
+    return re.sub(r'\s+', '', unicodedata.normalize('NFKC', value))
 
 
 def check_url(url):

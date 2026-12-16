@@ -12,6 +12,7 @@ from pathlib import Path
 import re,time
 from urllib.parse import urlsplit
 
+from display_json import encode
 from keirin_jp_provider import OfficialClient,result_url
 from kdreams_provider import _doc_read,fetch,parse_schedule,race_identity,compact
 from kdreams_history import parse_result_flags
@@ -21,7 +22,6 @@ PREFIX='result-flags'
 CUTOVER='20261113'
 FIELDS=('start','home','back')
 
-def encode(value):return json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n'
 def require(value,message):
     if not value:raise ValueError(message)
 

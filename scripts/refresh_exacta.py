@@ -10,6 +10,7 @@ import re
 import subprocess
 import time
 from urllib.parse import urlsplit
+from display_json import encode
 from collect_sources import parse_odds, query, require
 from source_http import fetch
 from venues import identity
@@ -125,7 +126,7 @@ def main():
     feed,stats=refresh(races,previous);require(stats['observations']>0,'All reads failed; latest feed preserved')
     feed['target_date']=target;output=args.output/prefix;(output/'runs').mkdir(parents=True,exist_ok=True)
     run=output/'runs'/f'{args.run_key}.json';require(not run.exists(),'Immutable run already exists')
-    payload=json.dumps(feed,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n'
+    payload=encode(feed)
     run.write_text(payload);(output/'latest.json').write_text(payload)
     report={'target_date':target,'races':len(races),**stats,'database_writes':0,
             'endpoint':'https://raw.githubusercontent.com/'+os.environ.get('GITHUB_REPOSITORY','itaingtr/keirin-lineup2')+'/odds-diagnostics/'+prefix+'/latest.json',

@@ -4,16 +4,14 @@ import json
 from pathlib import Path
 import re
 
+from display_json import encode
+from public_assets import asset_version
 from published_card import parse_page
 from previous_meetings import collect
 from previous_flags import enrich
 
 PREFIX='previous-preview'
 FEATURES=('previous-meetings.js','previous-meetings.css')
-
-
-def encode(value):
-    return json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n'
 
 
 def validate(data,page):
@@ -79,7 +77,7 @@ def export_preview(site,output):
     data=presentation(data,site,parse_page(page.decode()))
     rendered=page.decode()
     for name in FEATURES:
-        content=(site/name).read_bytes();version=hashlib.sha256(content).hexdigest()[:12]
+        content=(site/name).read_bytes();version=asset_version(content)
         rendered,count=re.subn(r'(/'+re.escape(name)+r')(?:\?[^"\s]*)?',
                                lambda match:match[1]+'?v='+version,rendered,count=1)
         if count!=1:raise ValueError('Previous preview asset link is missing')

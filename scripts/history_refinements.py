@@ -1,6 +1,8 @@
 """Refine current/future history presentation without rewriting saved records."""
-import hashlib
 from pathlib import Path
+import re
+
+from public_assets import publish_asset
 
 CUTOVER = '20261116'
 MARKER = 'data-history-refinements="20261116"'
@@ -19,12 +21,9 @@ def apply(page, site, output, day):
     start = script.index('      const settings = await config(), controller = new AbortController();')
     end = script.index('      value.error = false;', start)
     script = script[:start] + '      value.value = validate(await window.keirinPublicResults.read(source),current.get(source));\n' + script[end:]
-    content = script.encode()
-    (output/RESULT_READER).write_bytes(content)
-    version = hashlib.sha256(content).hexdigest()[:12]
-    import re
+    result_url = publish_asset(output, RESULT_READER, script.encode())
     page, count = re.subn(r'<script src="/keirin-lineup2/race-results\.js\?v=[a-f0-9]+"></script>',
-                         '<script src="/keirin-lineup2/'+RESULT_READER+'?v='+version+'"></script>', page)
+                         '<script src="'+result_url+'"></script>', page)
     if count != 1:
         raise ValueError('History result reader tag differs')
     page = page.replace('<body', '<body '+MARKER+' data-lineup-spacing="readable-20261116" data-odds-overlay="up-20261116"', 1)
@@ -39,9 +38,7 @@ def apply(page, site, output, day):
     tags = {}
     for name in ASSETS:
         content = (site/name).read_bytes()
-        (output/name).write_bytes(content)
-        version = hashlib.sha256(content).hexdigest()[:12]
-        tags[name] = '/keirin-lineup2/'+name+'?v='+version
+        tags[name] = publish_asset(output, name, content)
     page = page.replace('</head>', ''.join('<link rel="stylesheet" href="'+tags[name]+'">'
                         for name in ('history-refinements.css', 'odds-overlay.css'))+'</head>', 1)
     if day >= '20261121':

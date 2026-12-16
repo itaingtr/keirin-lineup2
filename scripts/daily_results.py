@@ -12,6 +12,7 @@ import re
 import subprocess
 from urllib.parse import urlsplit
 
+from display_json import encode
 from published_card import parse_page
 from previous_daily import load_daily, _read_checked
 from previous_presentation import _archive_types
@@ -26,10 +27,6 @@ CUTOVER = '20261114'
 def require(value, message):
     if not value:
         raise ValueError(message)
-
-
-def encode(value):
-    return json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False)+'\n'
 
 
 def iso_day(day):

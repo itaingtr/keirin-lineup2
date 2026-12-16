@@ -1,10 +1,10 @@
 """Verified prefecture and age display fields from public K Dreams cards."""
 from datetime import date, datetime, timezone
-import json
 from pathlib import Path
 import re
 import time
 
+from display_json import encode
 from kdreams_provider import PREFECTURES, _doc_read, _title, compact, fetch, parse_players, require
 from venues import identity
 
@@ -115,7 +115,7 @@ def stage_details(data,run_key,output):
     validate_details(data,races,data['target_date'])
     prefix=Path(output)/'fallback/details'/data['target_date'].replace('-','')
     runs=prefix/'runs';runs.mkdir(parents=True,exist_ok=True)
-    payload=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n'
+    payload=encode(data)
     with (runs/(run_key+'.json')).open('x') as handle:
         handle.write(payload)
     (prefix/'latest.json').write_text(payload)

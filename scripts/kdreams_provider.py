@@ -3,12 +3,11 @@ from datetime import date, datetime, timedelta, timezone
 import math
 import re
 import time
-import unicodedata
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from source_http import Document, Node, cells
+from source_http import compact_text as compact, Document, Node, cells
 from venues import VENUES
 
 PROVIDER = 'kdreams'
@@ -27,10 +26,6 @@ SPECIAL_S_CLASS_RACES = {'ダイヤモンドレース': 'Ｓ級ダイヤモン�
 def require(condition, message):
     if not condition:
         raise ValueError(message)
-
-
-def compact(value):
-    return re.sub(r'\s+', '', unicodedata.normalize('NFKC', value))
 
 
 def classes(node):

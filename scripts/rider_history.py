@@ -9,16 +9,15 @@ import json
 from pathlib import Path
 import re
 
+from display_json import encode
 from previous_daily import identity_digest,load_daily
+from public_assets import publish_asset
 from published_card import parse_page
 from venues import identity,VENUES
 
 CUTOVER='20261113'
 PREFIX='rider-history'
 DAILY='ten-daily'
-
-def encode(value):
-    return json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n'
 
 def require(value,message):
     if not value:raise ValueError(message)
@@ -294,10 +293,9 @@ def export_daily(site,output,page,day):
         content=(Path(site)/name).read_bytes()
         from direct_replay import history_asset
         name,content=history_asset(name,content,day)
-        version=hashlib.sha256(content).hexdigest()[:12]
-        (Path(output)/name).write_bytes(content)
-        tag=(f'<link rel="stylesheet" href="{BASE}{name}?v={version}">' if name.endswith('.css')
-             else f'<script src="{BASE}{name}?v={version}"></script>')
+        url = publish_asset(output, name, content)
+        tag=(f'<link rel="stylesheet" href="{url}">' if name.endswith('.css')
+             else f'<script src="{url}"></script>')
         closing='</head>' if name.endswith('.css') else '</body>'
         page=page.replace(closing,tag+closing,1)
     for race in data['races']:

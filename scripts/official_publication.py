@@ -10,6 +10,7 @@ import re
 from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit
 
+from display_json import encode
 from export_pages import export, materialize_card, page_date
 from official_odds import ODDS_PREFIX, blank_feed, refresh, should_collect, stage_feed
 from prepare_next_card import can_publish, display_card, scheduled_target
@@ -34,10 +35,6 @@ PROVIDER = 'kdreams'
 def require(condition, message):
     if not condition:
         raise ValueError(message)
-
-
-def encode(value):
-    return json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False) + '\n'
 
 
 def can_replace(target, now, previous=None, *, migration=False, refresh_card=False):
@@ -205,6 +202,113 @@ def saved_odds(ref, target):
     return feed
 
 
+def collection_target(args, mode, now, card, target):
+    """Decide which date, if any, needs a fresh source read."""
+    today = now.astimezone(JST).date()
+    collection_date = None
+    migration = False
+    pipeline_transition = (
+        mode == 'publish' and not card['summary'].get('card_first_pipeline') and today.isoformat() <= target
+    )
+    if mode == 'history':
+        collection_date = date.fromisoformat(args.date or target)
+    elif mode == 'cards':
+        if args.date:
+            collection_date = date.fromisoformat(args.date)
+        elif args.event == 'schedule':
+            collection_date = scheduled_target(now, args.schedule)
+        else:
+            collection_date = today + timedelta(days=1)
+    else:
+        recovery = morning_recovery_date(target, now)
+        if recovery:
+            collection_date = date.fromisoformat(recovery)
+        elif pipeline_transition:
+            collection_date = date.fromisoformat(target)
+        elif card.get('provider') != PROVIDER:
+            collection_date = date.fromisoformat(target)
+            migration = True
+    return collection_date, migration, pipeline_transition
+
+
+def collect_candidate(ref, collection_date, mode, saved_card, saved_races):
+    """Build a checked card and preserve earlier verified results when possible."""
+    from kdreams_provider import collect_cards
+
+    dataset = collect_cards(collection_date.isoformat())
+    if mode == 'history':
+        dataset = enrich_start_flags(enrich_cards(dataset))
+    else:
+        dataset = enrich_cards(dataset, include_history=False)
+    dataset = reuse_results(dataset, saved_card, saved_races)
+    names = git('ls-tree', '--name-only', ref + ':fallback/cards').splitlines()
+    known_dates = [name for name in names if re.fullmatch(r'\d{8}', name)]
+    return build_card(dataset, datetime.now(timezone.utc).isoformat(), known_dates)
+
+
+def prepare_histories(site, card, races, run_key, mode, today):
+    """Prepare optional histories without making the checked card depend on them."""
+    target = card['target_date']
+    archived = target < today
+    history_error = None
+    try:
+        if target.replace('-', '') >= PREVIOUS_CUTOVER and archived:
+            load_daily(site, target, card['html'])
+            previous_history = {'changed': False}
+        elif mode == 'history':
+            previous_history = ensure_daily(card, races, run_key, site, refresh=True, allow_partial=True)
+        else:
+            previous_history = seed_daily(card, races, run_key, site)
+    except Exception as error:
+        history_error = type(error).__name__ + ': ' + str(error)[:300]
+        previous_history = {'changed': False}
+        print('PREVIOUS MEETINGS UNAVAILABLE: publish the checked card first', history_error, flush=True)
+
+    from rider_history import ensure as ensure_shared_history, load_snapshot
+    shared_history = None
+    try:
+        if archived:
+            load_snapshot(site, target.replace('-', ''), card['html'])
+            shared_history = {'changed': False, 'pending': 0}
+        else:
+            shared_history = ensure_shared_history(site, card, races, run_key,
+                                                   allow_missing_previous=bool(history_error))
+    except Exception as error:
+        history_error = type(error).__name__ + ': ' + str(error)[:300]
+        print('SHARED HISTORY UNAVAILABLE: publish the checked card first', history_error, flush=True)
+    return previous_history, shared_history, history_error
+
+
+def prepare_card_assets(site, card, today, ref, run_key, output):
+    """Check published marks, identities and rider details before export."""
+    target = card['target_date']
+    day = target.replace('-', '')
+    current_races = parse_page((site / 'index.html').read_text())
+    official_card(card, current_races)
+    dated = site / f'line{day}.html'
+    marks_path = dated / 'rakuten-marks.json'
+    identities_path = dated / 'rider-identities.json'
+    details_path = dated / 'rider-details.json'
+    marks = validate_marks(json.loads(marks_path.read_text()), current_races, target)
+    identities = validate_identities(json.loads(identities_path.read_text()), current_races, target)
+    marks_path.write_text(encode(marks))
+    identities_path.write_text(encode(identities))
+    if details_path.exists():
+        validate_details(json.loads(details_path.read_text()), current_races, target)
+        return
+    require(today <= target, 'Refusing to add new details to an archived card')
+    prefix = f'fallback/details/{day}'
+    details_raw = git_read(ref, prefix + '/latest.json', optional=True)
+    if details_raw:
+        details = validate_details(json.loads(details_raw), current_races, target)
+    else:
+        details = collect_details(current_races, target)
+        details_run = f'{prefix}/runs/{run_key}.json'
+        require(git_read(ref, details_run, optional=True) is None, 'Immutable details run already exists')
+        stage_details(details, run_key, output)
+    details_path.write_text(encode(details))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--event', required=True)
@@ -232,47 +336,17 @@ def main():
         from previous_preview import prepare
         prepare(card,races,target,args.run_key,ROOT/'site')
         mode='publish'
-    collection_date = None
-    migration = False
-    pipeline_transition=(mode=='publish' and not card['summary'].get('card_first_pipeline')
-                         and now.astimezone(JST).date().isoformat()<=target)
-    if mode == 'history':
-        collection_date=date.fromisoformat(args.date or target)
-    elif mode == 'cards':
-        collection_date = (date.fromisoformat(args.date) if args.date else
-                           scheduled_target(now, args.schedule) if args.event == 'schedule' else
-                           now.astimezone(JST).date() + timedelta(days=1))
-    else:
-        recovery = morning_recovery_date(target, now)
-        if recovery:
-            collection_date = date.fromisoformat(recovery)
-        elif pipeline_transition:
-            collection_date=date.fromisoformat(target)
-        elif card.get('provider') != PROVIDER:
-            collection_date = date.fromisoformat(target)
-            migration = True
-    recovered_today = (collection_date == now.astimezone(JST).date()
-                       and target < collection_date.isoformat()) if collection_date else False
+    collection_date, migration, pipeline_transition = collection_target(args, mode, now, card, target)
     output = args.work / 'update'
-    collected = collection_date is not None
-    card_checked = collected
+    card_checked = collection_date is not None
     card_changed = False
     card_check_error = None
-    previous_history = None
-    history_error = None
-    shared_history = None
-    if collected:
+    if card_checked:
         require(can_replace(collection_date, now, target, migration=migration,refresh_card=mode in ('cards','history') or pipeline_transition),
                 'Refusing a past/in-progress card rewrite or date regression')
-        from kdreams_provider import collect_cards
         try:
-            dataset=collect_cards(collection_date.isoformat())
-            if mode=='history':dataset=reuse_results(enrich_start_flags(enrich_cards(dataset)),card,races)
-            else:dataset=reuse_results(enrich_cards(dataset,include_history=False),card,races)
-            names = git('ls-tree', '--name-only', ref + ':fallback/cards').splitlines()
-            candidate, candidate_races = build_card(dataset, datetime.now(timezone.utc).isoformat(),
-                                     [name for name in names if re.fullmatch(r'\d{8}', name)])
-            card_changed=pipeline_transition or card_fingerprint(candidate)!=card_fingerprint(card)
+            candidate, candidate_races = collect_candidate(ref, collection_date, mode, card, races)
+            card_changed = pipeline_transition or card_fingerprint(candidate) != card_fingerprint(card)
         except Exception as error:
             if not ((mode in ('cards','history') or pipeline_transition) and target==collection_date.isoformat()
                     and now.astimezone(JST).date()<=collection_date<=now.astimezone(JST).date()+timedelta(days=1)):raise
@@ -282,52 +356,26 @@ def main():
             card,races=candidate,candidate_races
             target = card['target_date']
             stage_card(card, args.run_key, output, ref)
-        else:
-            collected=False
-            if not card_check_error:
-                print('CARD CHECK: verified source display is unchanged',target,flush=True)
+        elif not card_check_error:
+            print('CARD CHECK: verified source display is unchanged', target, flush=True)
     official_card(card, races)
     lineups_refreshed=False
-    if not collected and mode=='publish' and 'data-contest-odds="true"' not in card['html']:
+    if not card_changed and mode=='publish' and 'data-contest-odds="true"' not in card['html']:
         require(now.astimezone(JST).date().isoformat()<=target,'Refusing to refresh archived lineups')
         card,races=refresh_lineups(card)
         stage_card(card,args.run_key,output,ref)
         lineups_refreshed=True
-    if previous_history is None:
-        try:
-            if target.replace('-','')>=PREVIOUS_CUTOVER and target<now.astimezone(JST).date().isoformat():
-                # Reading an archived record is allowed; adding one to an old
-                # page is not. Current-day recovery above owns new cards.
-                load_daily(ROOT/'site',target,card['html'])
-                previous_history={'changed':False}
-            else:
-                previous_history=(ensure_daily(card,races,args.run_key,ROOT/'site',refresh=True,allow_partial=True)
-                                  if mode=='history' else seed_daily(card,races,args.run_key,ROOT/'site'))
-        except Exception as error:
-            history_error=type(error).__name__+': '+str(error)[:300]
-            previous_history={'changed':False}
-            print('PREVIOUS MEETINGS UNAVAILABLE: publish the checked card first',history_error,flush=True)
-    publication_pending=not is_confirmed(read_receipt(ref,git_read),card,
-                                       source_commit=git('rev-parse','HEAD'))
-    if shared_history is None:
-        from rider_history import ensure as ensure_shared_history
-        try:
-            if target<now.astimezone(JST).date().isoformat():
-                from rider_history import load_snapshot
-                load_snapshot(ROOT/'site',target.replace('-',''),card['html'])
-                shared_history={'changed':False,'pending':0}
-            else:shared_history=ensure_shared_history(ROOT/'site',card,races,args.run_key,
-                                                      allow_missing_previous=bool(history_error))
-        except Exception as error:
-            history_error=type(error).__name__+': '+str(error)[:300]
-            print('SHARED HISTORY UNAVAILABLE: publish the checked card first',history_error,flush=True)
-    publish_pages = (mode == 'publish' or collected or publication_pending
-                                           or previous_history.get('changed',False)
-                                           or bool(shared_history and shared_history['changed']))
+    previous_history, shared_history, history_error = prepare_histories(
+        ROOT / 'site', card, races, args.run_key, mode, now.astimezone(JST).date().isoformat())
+    publication_pending = not is_confirmed(read_receipt(ref, git_read), card,
+                                           source_commit=git('rev-parse', 'HEAD'))
+    publish_pages = (mode == 'publish' or card_changed or publication_pending
+                     or previous_history.get('changed', False)
+                     or bool(shared_history and shared_history['changed']))
     odds_stats = {}
     odds_feed = saved_odds(ref, target)
     odds_schedule = args.schedule if args.event == 'schedule' and mode == 'odds' else ''
-    if (mode in ('odds','history') or mode=='cards' and not collected) and should_collect(target, now, odds_schedule):
+    if (mode in ('odds', 'history') or mode == 'cards' and not card_changed) and should_collect(target, now, odds_schedule):
         fresh, odds_stats = refresh(races, odds_feed)
         if odds_stats['observations']:
             run_path = ODDS_PREFIX + '/' + target.replace('-', '') + '/runs/' + args.run_key + '.json'
@@ -338,34 +386,13 @@ def main():
             print('All K Dreams odds reads failed; previous successful feed is unchanged', flush=True)
     if publish_pages:
         source = (ROOT / 'site/index.html').read_text()
-        materialize = (collected or lineups_refreshed or source!=card['html'] or page_date(source) != target.replace('-', '')
+        materialize = (card_changed or lineups_refreshed or source!=card['html'] or page_date(source) != target.replace('-', '')
                        or any(identity(r['source'])['provider'] != PROVIDER for r in parse_page(source)))
         if materialize:
             require(now.astimezone(JST).date().isoformat()<=target,'Refusing to materialize an archived card')
             materialize_card(card, ROOT / 'site')
-        current_races = parse_page((ROOT / 'site/index.html').read_text())
-        official_card(card, current_races)
-        dated = ROOT / 'site' / ('line' + target.replace('-', '') + '.html')
-        # Assets stay bound to the source record, including stable JKA IDs.
-        marks_path = dated / 'rakuten-marks.json'
-        identities_path = dated / 'rider-identities.json'
-        details_path=dated/'rider-details.json'
-        marks = validate_marks(json.loads(marks_path.read_text()), current_races, target)
-        identities = validate_identities(json.loads(identities_path.read_text()), current_races, target)
-        marks_path.write_text(encode(marks))
-        identities_path.write_text(encode(identities))
-        if details_path.exists():
-            validate_details(json.loads(details_path.read_text()),current_races,target)
-        else:
-            require(now.astimezone(JST).date().isoformat()<=target,'Refusing to add new details to an archived card')
-            details_raw=git_read(ref,'fallback/details/'+target.replace('-','')+'/latest.json',optional=True)
-            details=(validate_details(json.loads(details_raw),current_races,target) if details_raw
-                     else collect_details(current_races,target))
-            if not details_raw:
-                details_run='fallback/details/'+target.replace('-','')+'/runs/'+args.run_key+'.json'
-                require(git_read(ref,details_run,optional=True) is None,'Immutable details run already exists')
-                stage_details(details,args.run_key,output)
-            details_path.write_text(encode(details))
+        prepare_card_assets(ROOT / 'site', card, now.astimezone(JST).date().isoformat(),
+                            ref, args.run_key, output)
         # Validate the complete exported page before advancing either shared
         # card pointers or the main branch. A rejected layout keeps both old
         # published records intact.

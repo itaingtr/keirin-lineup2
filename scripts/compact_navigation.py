@@ -1,10 +1,10 @@
 """Compact, date-bound card headings and mirrored navigation; display only."""
 from datetime import datetime, timedelta
-import hashlib
 import html
 from pathlib import Path
 import re
 
+from public_assets import publish_asset
 from published_card import parse_page
 from venues import identity
 
@@ -32,9 +32,7 @@ def _compact_odds(page, site, output):
         script = script.replace(old,new,1)
         if source == 'odds-current.js':
             script = script.replace('new URL(link.href).pathname','new URL(link.dataset.raceSource || link.href).pathname')
-        content = script.encode()
-        (Path(output)/name).write_bytes(content)
-        url = BASE+name+'?v='+hashlib.sha256(content).hexdigest()[:12]
+        url = publish_asset(output, name, script.encode())
         page, count = re.subn(r'(src=")'+re.escape(BASE+previous)+r'(?:\?[^"\s]*)?(?=")',
                              lambda match: match[1]+url,page,count=1)
         if count != 1:
@@ -102,8 +100,7 @@ def apply(page, site, output, day, available, *, all_results=False):
     page = page.replace('<body','<body data-card-header="'+MARKER+'"',1)
     for name in ASSETS:
         content = (Path(site)/name).read_bytes()
-        (Path(output)/name).write_bytes(content)
-        url = BASE+name+'?v='+hashlib.sha256(content).hexdigest()[:12]
+        url = publish_asset(output, name, content)
         if name.endswith('.css'):
             page = page.replace('</head>','<link rel="stylesheet" href="'+url+'"></head>',1)
         else:

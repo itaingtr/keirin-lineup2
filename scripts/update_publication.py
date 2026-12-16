@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import time
 from urllib.request import Request,urlopen
+from display_json import encode
 from export_pages import export,materialize_card,page_date
 from published_card import git_read,read_published,parse_page
 from refresh_exacta import valid_saved,ODDS_SCHEDULES
@@ -137,7 +138,7 @@ def main():
                 marks_work=args.work/'marks-publication';marks_work.mkdir(parents=True,exist_ok=True)
                 feed_commit=publish_feed(marks_output,feed_commit or ref,marks_work,repository)
             else:
-                payload=json.dumps(marks,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n'
+                payload=encode(marks)
             marks_file.write_text(payload)
         if target.replace('-','')>=CONDITION_CUTOVER:
             current_races=parse_page((ROOT/'site/index.html').read_text())
