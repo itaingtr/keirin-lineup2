@@ -120,12 +120,26 @@ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
   assert.notEqual(await page.locator('.race-results-cell').first().getAttribute('data-result-state'),'error','real on-demand result must be available: '+JSON.stringify(diagnostics));
   assert.equal(await page.locator('.race-result-panel:not([hidden])').count(),1);
   const geometry=await page.evaluate(()=>{
-   const button=document.querySelector('.race-result-toggle'),previous=document.querySelector('.previous-toggle');
-   const b=button.getBoundingClientRect(),p=previous?.getBoundingClientRect(),style=getComputedStyle(button);
-   return {width:style.width,height:style.height,fontSize:style.fontSize,left:b.left,previousLeft:p?.left,previousWidth:p?.width,actualWidth:b.width};
+   const row=document.querySelector('#rows > tr');
+   const button=row.querySelector('.race-result-toggle'),previous=row.querySelector('.previous-toggle');
+   const firstRider=row.querySelector('.lineup .rider');
+   const b=button.getBoundingClientRect(),p=previous?.getBoundingClientRect(),r=firstRider.getBoundingClientRect();
+   const style=getComputedStyle(button);
+   const centered=document.body.dataset.raceCardLayout==='20261212';
+   return {width:style.width,height:style.height,fontSize:style.fontSize,left:b.left,
+    riderLeft:r.left,riderCenter:r.left+r.width/2,previousLeft:p?.left,
+    previousCenter:p&&p.left+p.width/2,previousWidth:p?.width,actualWidth:b.width,centered};
   });
   assert.ok(Math.abs(parseFloat(geometry.width)-22)<0.1);assert.ok(Math.abs(parseFloat(geometry.height)-12)<0.1);assert.equal(geometry.fontSize,'8px');
-  if(geometry.previousWidth){assert.ok(Math.abs(geometry.actualWidth-geometry.previousWidth)<1);assert.ok(Math.abs(geometry.left-geometry.previousLeft)<1,'result button aligns with the first rider');}
+  if(geometry.previousWidth){
+   assert.ok(Math.abs(geometry.actualWidth-geometry.previousWidth)<1);
+   if(geometry.centered){
+    assert.ok(Math.abs(geometry.left-geometry.riderLeft)<1,'result button aligns with the first rider');
+    assert.ok(Math.abs(geometry.previousCenter-geometry.riderCenter)<1,'previous button is centered under the first rider');
+   }else{
+    assert.ok(Math.abs(geometry.left-geometry.previousLeft)<1,'result button aligns with the first rider');
+   }
+  }
   await tap(page.locator('.all-results-button').first());
   await page.waitForURL(/\/results\d{8}\.html$/,{timeout:30000});
   await page.waitForFunction(()=>document.body.dataset.raceResultsAll==='true'&&[...document.querySelectorAll('.race-results-cell')].every(cell=>['pending','payouts','results','error'].includes(cell.dataset.resultState)),null,{timeout:90000});
