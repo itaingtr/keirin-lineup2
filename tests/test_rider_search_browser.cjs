@@ -154,7 +154,13 @@ const root=path.resolve(process.argv[2]||'public');
         await page.locator('#directory-back').tap();await page.locator('#show-top').tap();
         await page.clock.setSystemTime(new Date('2027-03-31T14:59:00Z'));
         await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
-        assert.equal(await page.locator('#rider-list .birthday-done').count(),30,'All checked birthdays have passed by fiscal year end');
+        const checkedBirthdays=top.filter(id=>{
+          const player=catalogue.players.find(p=>p.player_id===id);
+          return M.birthdayState(player,'2027-03-31').done;
+        });
+        assert.ok(checkedBirthdays.length>0,'The current catalogue has checked birthdays for this test');
+        const marked=await page.locator('#rider-list > tr:has(.birthday-done)').evaluateAll(rows=>rows.map(row=>row.dataset.playerId));
+        assert.deepEqual(marked,checkedBirthdays,'All checked birthdays have passed by fiscal year end');
         await page.clock.fastForward(60000);
         assert.equal(await page.evaluate(()=>window.RiderSearch.jstDay()),'2027-04-01');
         assert.equal(await page.locator('#rider-list .birthday-done').count(),0,'The open page resets every mark at April1 JST');
