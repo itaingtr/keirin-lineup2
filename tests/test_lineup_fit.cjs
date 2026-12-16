@@ -24,13 +24,25 @@ if(cardDate(parse(currentHTML)[0])>today){
  if(fs.existsSync(todayCard))currentHTML=fs.readFileSync(todayCard,'utf8');
 }
 const original=parse(currentHTML);
+function nineRiderPage(){
+ if(original.some(race=>race.players.length===9))return currentHTML;
+ const dates=fs.readdirSync(directory).filter(name=>/^line\d{8}\.html$/.test(name)&&name>='line20261212.html').sort().reverse();
+ for(const name of dates){
+  const page=fs.readFileSync(path.join(directory,name),'utf8');
+  if(parse(page).some(race=>race.players.length===9))return page;
+ }
+ throw new Error('A saved nine-rider card is needed for contest and single-rider lineup checks');
+}
 const sevenVenue=original.find(r=>r.players.length===7 &&
  original.every(other=>other.venue!==r.venue||other.players.length===7))?.venue;
 const waitLayout=page=>page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
 function altered(html,mode){
  if(mode==='seven')return html.replace('<input id="search"','<input value="'+sevenVenue+'" id="search"');
  if(!['contest','singles'].includes(mode))return html;
- const races=parse(html),race=races.find(r=>r.players.length===9),numbers=race.players.map(p=>p.no);
+ const races=parse(html),index=races.findIndex(r=>r.players.length===9);
+ assert.ok(index>=0,'A nine-rider race is required for this layout fixture');
+ const [race]=races.splice(index,1),numbers=race.players.map(p=>p.no);
+ races.unshift(race);
  race.groups=mode==='singles'?numbers.map(n=>[{type:'rider',riders:[n]}]):[
   [{type:'contest',riders:numbers.slice(0,2)},{type:'rider',riders:[numbers[2]]}],
   [{type:'rider',riders:[numbers[3]]},{type:'rider',riders:[numbers[4]]}],
@@ -70,7 +82,8 @@ async function geometry(page,width){
  try{
  const cases=browserName==='webkit'?[{width:393,mode:'mixed'},{width:414,mode:'mixed'},{width:414,mode:'ios16'},{width:320,mode:'mixed'}]:[...([280,320,360,375,390,393,414,428,640,900].map(width=>({width,mode:'mixed'}))),...(sevenVenue?[320,393,414].map(width=>({width,mode:'seven'})):[]),...(['contest','singles'].flatMap(mode=>[320,414].map(width=>({width,mode})))),{width:414,mode:'ios16'}];
   for(const {width,mode} of cases){
-   const html=altered(currentHTML,mode),races=parse(html),bySource=new Map(races.map(r=>[r.source,r]));
+   const sourceHTML=['contest','singles'].includes(mode)?nineRiderPage():currentHTML;
+   const html=altered(sourceHTML,mode),races=parse(html),bySource=new Map(races.map(r=>[r.source,r]));
    const feed={results:races.map(r=>({ok:true,snapshot:{provider:'kdreams',parser_version:2,race_key:new URL(r.source).pathname,bet_type:'exacta',status:'snapshot',observed_at:new Date().toISOString(),odds:r.players.flatMap(a=>r.players.filter(b=>b.no!==a.no).map(b=>({first:a.no,second:b.no,value:a.no*10+b.no+.125})))}}))};
    const contextOptions={viewport:{width,height:width===414?736:852},isMobile:width<900,hasTouch:width<900};
    if(mode==='ios16')contextOptions.userAgent='Mozilla/5.0 (iPhone; CPU iPhone OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1';
