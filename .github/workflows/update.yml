@@ -5,12 +5,12 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'publish: saved card / cards: next day / odds: current race day'
+        description: 'frontend: display only / publish: reconcile saved data / cards, odds, history: collect'
         type: choice
-        options: [publish, cards, odds, preview, history]
-        default: publish
+        options: [frontend, publish, cards, odds, preview, history]
+        default: frontend
       date:
-        description: 'Optional YYYY-MM-DD for manual cards only'
+        description: 'Optional YYYY-MM-DD for cards, odds or history'
         required: false
         type: string
   # heartbeat.yml dispatches hourly card checks and quarter-hour odds. Its
@@ -35,6 +35,7 @@ jobs:
         with:
           ref: main
       - name: Validate the independent collector and public export
+        if: inputs.mode != 'frontend'
         run: |
           python3 -m unittest discover -s tests -v
           node --check tests/test_pages.cjs
@@ -43,9 +44,18 @@ jobs:
         env:
           UPDATE_EVENT: ${{ github.event_name }}
           UPDATE_SCHEDULE: ${{ github.event.schedule }}
-          UPDATE_MODE: ${{ inputs.mode || 'publish' }}
+          UPDATE_MODE: ${{ inputs.mode || 'frontend' }}
           UPDATE_DATE: ${{ inputs.date }}
         run: |
+          if [[ "$UPDATE_MODE" == frontend ]]; then
+            git fetch --depth=1 origin odds-diagnostics
+            python3 -u scripts/frontend.py --ref FETCH_HEAD \
+              --run-key "run-${{ github.run_id }}-${{ github.run_attempt }}" \
+              --work /tmp/lineup2-publication
+            git diff --exit-code HEAD -- site
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           python3 -u scripts/official_publication.py \
             --event "$UPDATE_EVENT" --schedule "$UPDATE_SCHEDULE" \
             --mode "$UPDATE_MODE" --date "$UPDATE_DATE" \
@@ -89,7 +99,10 @@ jobs:
         run: python3 scripts/verify_pages.py --site public --base "$PAGES_URL"
       - name: Confirm publication only after anonymous HTTP checks
         if: steps.update.outputs.publish == 'true'
-        run: python3 scripts/publication_state.py --site public --report /tmp/lineup2-publication/report.json --work /tmp/lineup2-confirmation
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 scripts/publication_state.py --site public --report /tmp/lineup2-publication/report.json --work /tmp/lineup2-confirmation
       - name: Collect optional history only after the checked card is public
         if: steps.update.outputs.card_history_refresh == 'true'
         env:

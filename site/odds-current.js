@@ -4,6 +4,13 @@
   const root = document.getElementById('rows');
   if (!root) return;
   const autoOdds = document.body.dataset.autoOdds === 'true';
+  const compactDate = document.body.dataset.allResultsDate;
+  const pageDay = /^\d{8}$/.test(compactDate || '') ? compactDate
+    : document.querySelector('.eyebrow')?.textContent.match(/(\d{4})\.(\d{2})\.(\d{2})/)?.slice(1).join('');
+  // UTC + 9 hours gives JST. Three more hours move the cutoff to 21:00.
+  const jstDay = (ahead = 0) => new Date(Date.now() + (9 + ahead) * 3600000).toISOString().slice(0,10).replaceAll('-', '');
+  const activeDay = () => pageDay === jstDay() || pageDay === jstDay(3);
+  const canShowSaved = () => Boolean(pageDay && pageDay <= jstDay(autoOdds ? 3 : 0));
   const rankColors = Boolean(document.body.dataset.raceCardLayout);
   const openPanels = new WeakMap();
   let savedPayload = null, savedRequest = null, lastFeedAttempt = 0;
@@ -63,7 +70,9 @@
       if (!['open','snapshot'].includes(prior.status)) continue;
       let candidate;
       try { candidate = readSnapshot(payload, key, numbers); } catch (error) { /* Retain the validated record. */ }
-      if (!candidate || !['open','snapshot'].includes(candidate.status) || Date.parse(candidate.observed_at) < Date.parse(prior.observed_at)) {
+      if (!candidate || !['open','snapshot'].includes(candidate.status)
+          || (prior.confirmed === true && candidate.confirmed !== true)
+          || Date.parse(candidate.observed_at) < Date.parse(prior.observed_at)) {
         merged.set(key, {ok:true,snapshot:prior});
       }
     }
@@ -229,7 +238,7 @@
 
   // The initial summary and opened tables share validation, orientation and math.
   window.keirinExacta = Object.freeze({
-    loadSavedFeed,
+    loadSavedFeed, canShowSaved,
     matrixForRow(payload, row) {
       const info = raceInfo(row);
       if (!info) return null;
@@ -338,9 +347,7 @@
   new MutationObserver(attachAll).observe(root, {childList: true});
   if (autoOdds) {
     async function refreshSaved() {
-      const pageDate = document.querySelector('.eyebrow')?.textContent.match(/(\d{4})\.(\d{2})\.(\d{2})/);
-      const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-      if (document.visibilityState === 'hidden' || !pageDate || pageDate.slice(1).join('-') !== today || Date.now() - lastFeedAttempt < 60000) return;
+      if (document.visibilityState === 'hidden' || !activeDay() || Date.now() - lastFeedAttempt < 60000) return;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 15000);
       try { await loadSavedFeed(controller.signal, true); }

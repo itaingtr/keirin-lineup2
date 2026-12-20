@@ -11,10 +11,10 @@ from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit
 
 from display_json import encode
-from export_pages import export, materialize_card, page_date
+from frontend import build_frontend, saved_odds
 from official_odds import ODDS_PREFIX, blank_feed, refresh, should_collect, stage_feed
 from prepare_next_card import can_publish, display_card, scheduled_target
-from published_card import git_read, parse_page, read_published
+from published_card import git_read, materialize_card, page_date, parse_page, read_published
 from rakuten_marks import stage_marks, validate_marks
 from render_races import validate
 from rider_identities import collect_identities, validate_identities
@@ -24,7 +24,7 @@ from keirin_jp_provider import enrich_cards, check_url as check_official_url, pr
 from kdreams_history import enrich_start_flags
 from rider_details import collect_details, details_from_dataset, stage_details, validate_details
 from lineup_refresh import refresh_lineups
-from publication_state import card_digest,artifact_digest,is_confirmed,read_receipt
+from publication_state import card_digest,is_confirmed,read_receipt
 from previous_daily import ensure_daily,seed_daily,load_daily,CUTOVER as PREVIOUS_CUTOVER
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,7 +65,8 @@ def card_fingerprint(card):
             return {k:clean(v) for k,v in value.items() if k not in volatile}
         if isinstance(value,list):return [clean(v) for v in value]
         return value
-    data={'date':card['target_date'],'races':parse_page(card['html'])}
+    data={'date':card['target_date'],'races':parse_page(card['html']),
+          'pending':card.get('pending_races', {})}
     for name in ('rakuten-marks.json','rider-details.json'):
         if name in card['assets']:data[name]=json.loads(card['assets'][name])
     return hashlib.sha256(json.dumps(clean(data),sort_keys=True,ensure_ascii=False).encode()).hexdigest()
@@ -165,6 +166,7 @@ def build_card(dataset, checked_at, known_dates=()):
     card['assets']['rider-details.json']=encode(details)
     card['summary']['source_providers'] = sorted(providers)
     card['summary']['card_first_pipeline'] = 1
+    card['pending_races'] = dataset.get('pending_races', {})
     card['sources'] = dataset.get('sources',[])
     card['history_sources'] = history_sources
     return official_card(card, races), races
@@ -190,16 +192,6 @@ def stage_card(card, run_key, output, previous_ref, reader=git_read):
     if 'rider-details.json' in card['assets']:
         stage_details(json.loads(card['assets']['rider-details.json']),run_key,output)
     return pointer
-
-
-def saved_odds(ref, target):
-    raw = git_read(ref, ODDS_PREFIX + '/' + target.replace('-', '') + '/latest.json', optional=True)
-    if raw is None:
-        return None
-    feed = json.loads(raw)
-    require(feed.get('provider') == PROVIDER and feed.get('target_date') == target,
-            'Saved official feed date/provider differs')
-    return feed
 
 
 def collection_target(args, mode, now, card, target):
@@ -240,6 +232,14 @@ def collect_candidate(ref, collection_date, mode, saved_card, saved_races):
         dataset = enrich_start_flags(enrich_cards(dataset))
     else:
         dataset = enrich_cards(dataset, include_history=False)
+    pending = dataset.get('pending_races', {})
+    if pending and saved_card.get('target_date') == dataset['target_date']:
+        for old in saved_races:
+            if pending.get(old['source']) == []:
+                pending[old['source']] = [[p['no'], p['name']] for p in old['players']]
+        for source, roster in saved_card.get('pending_races', {}).items():
+            if pending.get(source) == []:
+                pending[source] = roster
     dataset = reuse_results(dataset, saved_card, saved_races)
     names = git('ls-tree', '--name-only', ref + ':fallback/cards').splitlines()
     known_dates = [name for name in names if re.fullmatch(r'\d{8}', name)]
@@ -375,7 +375,8 @@ def main():
     odds_stats = {}
     odds_feed = saved_odds(ref, target)
     odds_schedule = args.schedule if args.event == 'schedule' and mode == 'odds' else ''
-    if (mode in ('odds', 'history') or mode == 'cards' and not card_changed) and should_collect(target, now, odds_schedule):
+    if (mode in ('cards', 'odds', 'history') and (not args.date or args.date == target)
+            and should_collect(target, now, odds_schedule)):
         fresh, odds_stats = refresh(races, odds_feed)
         if odds_stats['observations']:
             run_path = ODDS_PREFIX + '/' + target.replace('-', '') + '/runs/' + args.run_key + '.json'
@@ -396,12 +397,7 @@ def main():
         # Validate the complete exported page before advancing either shared
         # card pointers or the main branch. A rejected layout keeps both old
         # published records intact.
-        report = (export(ROOT/'site',ROOT/'public',repository,allow_missing_current_history=True) if history_error
-                  else export(ROOT/'site',ROOT/'public',repository))
-        local_odds = args.work / 'display-odds.json'
-        local_odds.write_text(encode(odds_feed) if odds_feed else card['assets']['odds.json'])
-        report['local_odds_file'] = str(local_odds)
-        report['artifact_sha256']=artifact_digest(ROOT/'public')
+        report = build_frontend(ROOT, args.work, card, odds_feed, allow_missing_history=bool(history_error))
     else:
         report = {'target_date': target, 'database_writes': 0}
     feed_commit = publish_feed(output, ref, args.work, repository) if (output / 'fallback').exists() else None

@@ -13,7 +13,7 @@ from official_odds import should_collect
 
 
 class HeartbeatTests(unittest.TestCase):
-    def test_day_has_25_card_checks_and_51_odds_periods_with_anchored_dates(self):
+    def test_day_has_25_card_checks_and_95_odds_periods_with_anchored_dates(self):
         first=datetime.fromisoformat('2026-11-08T15:00:00+00:00')
         cards=[];odds=[]
         for minute in range(24*60):
@@ -22,10 +22,11 @@ class HeartbeatTests(unittest.TestCase):
             if not request:continue
             if request['mode']=='cards':
                 cards.append(minute)
-                self.assertEqual(request['date'],'2026-11-09' if minute<21*60 else '2026-11-10')
-            if should_collect('2026-11-09',now):odds.append(minute)
+            self.assertEqual(request['date'],'2026-11-09' if minute<21*60 else '2026-11-10')
+            self.assertTrue(should_collect(request['date'], now))
+            odds.append(minute)
         self.assertEqual(cards,list(range(0,24*60,60))+[23*60+30])
-        self.assertEqual(odds,list(range(8*60,20*60+31,15)))
+        self.assertEqual(odds,[m for m in range(0,24*60,15) if m != 20*60+45])
 
     def test_evening_check_and_midnight_keep_the_same_target_across_year_end(self):
         start=datetime.fromisoformat('2026-12-31T14:29:00+00:00')
@@ -36,6 +37,7 @@ class HeartbeatTests(unittest.TestCase):
                 clock=lambda:start+timedelta(seconds=elapsed[0]),monotonic=lambda:elapsed[0],
                 sleep=sleep,duration=32*60,renew_after=30)
         self.assertEqual(sent,[{'mode':'cards','date':'2027-01-01'},
+                               {'mode':'odds','date':'2027-01-01'},
                                {'mode':'cards','date':'2027-01-01'}])
 
     def test_dispatch_uses_main_and_explicit_card_date(self):
@@ -77,7 +79,7 @@ class HeartbeatTests(unittest.TestCase):
                 clock=lambda:start+timedelta(seconds=elapsed[0]),monotonic=lambda:elapsed[0],
                 sleep=sleep,duration=180,renew_after=30)
         self.assertEqual(renewals,[30])
-        self.assertEqual(sent,[(70,{'mode':'odds','date':''})])
+        self.assertEqual(sent,[(70,{'mode':'odds','date':'2026-11-09'})])
         self.assertEqual(elapsed[0],180)
         self.assertIn('SUCCESSOR ACCEPTED',output.getvalue())
         self.assertIn('HANDOFF COMPLETE',output.getvalue())
@@ -94,7 +96,7 @@ class HeartbeatTests(unittest.TestCase):
                 clock=lambda:start+timedelta(seconds=elapsed[0]),monotonic=lambda:elapsed[0],
                 sleep=sleep,duration=120,renew_after=0)
         self.assertEqual(attempts,[0,30,60])
-        self.assertEqual(sent,[(50,{'mode':'odds','date':''})])
+        self.assertEqual(sent,[(50,{'mode':'odds','date':'2026-11-09'})])
         self.assertEqual(output.getvalue().count('RENEWAL RETRY'),2)
         self.assertIn('HANDOFF COMPLETE',output.getvalue())
 
@@ -128,7 +130,7 @@ class HeartbeatTests(unittest.TestCase):
                 monotonic=lambda:seconds[0],sleep=sleep,duration=40*60,renew_after=30*60,
                 renewal=lambda:None)
         self.assertIn('DISPATCH FAILED',output.getvalue())
-        self.assertEqual(sent,[{'mode':'cards','date':'2026-11-09'},{'mode':'odds','date':''}])
+        self.assertEqual(sent,[{'mode':'cards','date':'2026-11-09'},{'mode':'odds','date':'2026-11-09'}])
 
 
 if __name__=='__main__':unittest.main()

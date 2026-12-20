@@ -1,9 +1,12 @@
-"""Read validated display-only cards from the shared feed branch."""
+"""Store and read checked card snapshots for the public renderer."""
 from datetime import date
+from pathlib import Path
 import hashlib
 import json
 import re
 import subprocess
+
+from venues import identity
 
 
 def git_read(ref, path, *, optional=False):
@@ -42,7 +45,28 @@ def read_published(ref):
     if card.get('schema_version')!=1 or card.get('provider')!=pointer.get('provider') or card.get('target_date')!=target.isoformat():
         raise ValueError('Saved card date/provider differs')
     races=parse_page(card['html'])
-    from venues import identity
     if any(identity(r['source'])['date']!=target.strftime('%Y%m%d') for r in races):
         raise ValueError('Saved card has another race date')
     return card,races,target.isoformat()
+
+
+def page_date(page):
+    days={identity(race['source'])['date'] for race in parse_page(page)}
+    if len(days)!=1:
+        raise ValueError('Mixed race dates')
+    return days.pop()
+
+
+def materialize_card(card,site):
+    day=card['target_date'].replace('-','');site=Path(site)
+    if page_date(card['html'])!=day:
+        raise ValueError('Saved card date mismatch')
+    current=site/'index.html'
+    if current.exists() and page_date(current.read_text())>day:
+        raise ValueError('Refusing to regress the public top page')
+    dated=site/('line'+day+'.html');dated.mkdir(parents=True,exist_ok=True)
+    current.write_text(card['html']);(dated/'index.html').write_text(card['html'])
+    for name,body in card['assets'].items():
+        if name not in ('media.json','odds.json','odds-config.json','rakuten-marks.json','rider-identities.json','rider-details.json'):
+            raise ValueError('Unexpected display asset')
+        (dated/name).write_text(body)

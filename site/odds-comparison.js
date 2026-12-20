@@ -8,13 +8,12 @@
   const panelStatuses = new WeakMap();
   const initialRows = new WeakSet(), summaryTimes = new WeakMap();
   const initialEnabled = root.hasAttribute('data-initial-odds') && Boolean(window.keirinExacta);
-  const pageDate = document.querySelector('.eyebrow')?.textContent.match(/(\d{4})\.(\d{2})\.(\d{2})/);
-  const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  const showInitial = initialEnabled && pageDate && pageDate.slice(1).join('-') <= today;
+  const canShowInitial = () => initialEnabled && window.keirinExacta.canShowSaved();
   const autoOdds = document.body.dataset.autoOdds === 'true';
   let initialPayload = null;
 
   function lineRelationships(raceRow) {
+    if (raceRow.querySelector('[data-lineup-pending]')) return [];
     const relationships = [];
     const number = node => Number(node.querySelector('.car')?.textContent);
     for (const group of raceRow.querySelectorAll('.lineup .line-group')) {
@@ -121,11 +120,6 @@
     row.querySelector('.lineup')?.classList.add('lineup-odds-visible');
   }
 
-  function canShowInitial() {
-    if (!autoOdds) return showInitial;
-    const current = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    return initialEnabled && pageDate && pageDate.slice(1).join('-') <= current;
-  }
   function applyInitial() {
     if (!initialPayload || !canShowInitial()) return;
     for (const row of root.children) {
@@ -241,7 +235,7 @@
   });
   update();
   new MutationObserver(update).observe(root, {childList: true, subtree: true});
-  if (showInitial) {
+  if (canShowInitial()) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
     window.keirinExacta.loadSavedFeed(controller.signal).then(payload => {

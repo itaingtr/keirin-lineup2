@@ -248,7 +248,7 @@ def _player_id(cell):
     return next(iter(found), None)
 
 
-def parse_players(doc, *, expected_classes=None):
+def parse_players(doc, *, expected_classes=None, partial=False):
     tables = [t for t in doc.find_all('table') if 'racecard_table' in classes(t) and 'none' not in classes(t)
               and '直近4ヶ月の成績' in compact(t.text())]
     if not tables:
@@ -284,6 +284,8 @@ def parse_players(doc, *, expected_classes=None):
         stats = [compact(c.text()) for c in values[index+5:index+11]]
         require(re.fullmatch(r'\d+(?:\.\d+)?', score) and all(re.fullmatch(r'\d+', v) for v in stats), 'Missing K Dreams numeric statistics')
         marks = [c.text().strip() for c in values if 'tip' in classes(c)]
+        if partial and (len(marks) != 1 or marks[0] not in MARKS):
+            marks = ['']
         require(len(marks) == 1 and marks[0] in MARKS, 'Missing/invalid K Dreams prediction mark')
         explicit = [compact(c.text()) for c in values]
         absent = bool(withdrawal or set(classes(row)) & {'absent', 'withdrawal', 'cancel'}) or any(v in ('欠場','欠車','出走取消','取消','欠') for v in explicit)
@@ -309,7 +311,7 @@ def parse_players(doc, *, expected_classes=None):
     return sorted(players, key=lambda p:p['no'])
 
 
-def parse_card(doc, url, meeting):
+def parse_card(doc, url, meeting, *, partial=False):
     title = _title(doc, url)
     kind = re.search(r'\b(\d+)R\s+([ＳS]級[^|]+?)\s*\|', title)
     expected_classes = None
@@ -324,12 +326,19 @@ def parse_card(doc, url, meeting):
         expected_classes = {'SS', 'S1', 'S2'}
     else:
         number, race_type = int(kind[1]), kind[2]
-    players = parse_players(doc, expected_classes=expected_classes)
-    lineup = parse_lineup(doc, [p['no'] for p in players])
+    players = parse_players(doc, expected_classes=expected_classes, partial=partial)
+    try:
+        lineup = parse_lineup(doc, [p['no'] for p in players])
+    except ValueError as error:
+        if not partial:
+            raise
+        print('LINEUP PENDING', url, str(error)[:160], flush=True)
+        lineup = None
     start = re.search(r'発走予定\s*(\d{1,2}:\d{2})', re.sub(r'\s+', ' ', doc.text()))
-    require(start is not None and re.fullmatch(r'(?:[01]?\d|2[0-3]):[0-5]\d', start[1]), 'Missing K Dreams start time')
+    start_time = start[1].zfill(5) if start and re.fullmatch(r'(?:[01]?\d|2[0-3]):[0-5]\d', start[1]) else ''
+    require(start_time or partial, 'Missing K Dreams start time')
     return {'venue': meeting['venue'], 'race': number, 'source': canonical_source(url),
-            'race_type': race_type, 'grade_code': meeting['grade_code'], 'start_time': start[1].zfill(5),
+            'race_type': race_type, 'grade_code': meeting['grade_code'], 'start_time': start_time,
             'lineup': lineup, 'players': players}
 
 
@@ -338,26 +347,31 @@ def collect_cards(target, read=fetch):
     calendar = f'https://keirin.kdreams.jp/racecard/{day:%Y/%m/%d}/'
     doc, observed = _doc_read(calendar, read)
     meetings = parse_schedule(doc, calendar, day)
-    races, sources, excluded = [], [{'url': calendar, 'observed_at': observed, 'provider': PROVIDER}], {}
+    from render_races import validate
+    races, pending = [], {}
+    sources = [{'url': calendar, 'observed_at': observed, 'provider': PROVIDER}]
     for meeting in meetings:
         if meeting['grade_code'] == 1:
             continue
-        collected = []
         for url in meeting['urls']:
-            if read is fetch:time.sleep(1)
-            doc, observed = _doc_read(url, read)
-            sources.append({'url': url, 'observed_at': observed, 'provider': PROVIDER})
+            if read is fetch:
+                time.sleep(1)
+            race = None
             try:
-                race = parse_card(doc, url, meeting)
-            except MissingLineup as error:
-                excluded[meeting['venue']] = str(error);collected = [];break
-            if race is not None:
-                collected.append(race)
-        races.extend(collected)
-    require(bool(races), 'No complete eligible K Dreams S-class meetings')
+                doc, observed = _doc_read(url, read)
+                sources.append({'url': url, 'observed_at': observed, 'provider': PROVIDER})
+                race = parse_card(doc, url, meeting, partial=True)
+                if race is not None:
+                    validate({'schema_version': 1, 'target_date': target, 'expected_races': 1, 'races': [race]})
+                    races.append(race)
+            except (ValueError, OSError, KeyError, IndexError, TypeError) as error:
+                # Keep the date-checked calendar link even if the detail page failed.
+                pending[url] = [[p['no'], p['name']] for p in race['players']] if race else []
+                print('RACE PENDING', url, str(error)[:160], flush=True)
+    require(bool(races), 'No readable K Dreams S-class cards')
     require(len({r['source'] for r in races}) == len(races), 'Duplicate K Dreams race')
     return {'schema_version': 1, 'provider': PROVIDER, 'target_date': target, 'expected_races': len(races),
-            'races': races, 'sources': sources, 'excluded_meetings': excluded}
+            'races': races, 'sources': sources, 'excluded_meetings': {}, 'pending_races': pending}
 
 
 def _number(node):
@@ -402,6 +416,9 @@ def parse_exacta(doc, url, observed_at, *, withdrawn=()):
     result = {'provider': PROVIDER, 'race_key': urlsplit(url).path, 'bet_type': 'exacta',
               'status': 'snapshot' if available else 'unavailable', 'parser_version': 2,
               'observed_at': observed_at, 'source_url': url, 'rider_numbers': sorted(numbers), 'odds': pairs}
+    if available and any('icon_confirmed' in classes(n) and compact(n.text()) == '確定オッズ'
+                         for n in doc.find_all('span')):
+        result['confirmed'] = True
     if not available:result['unavailable_reason'] = 'no_published_prices'
     return result
 

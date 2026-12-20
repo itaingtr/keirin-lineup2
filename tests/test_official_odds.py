@@ -29,6 +29,16 @@ def quote():
 
 
 class OfficialOddsTests(unittest.TestCase):
+    def test_confirmed_replaces_early_prices_and_never_reverts_to_provisional(self):
+        provisional = quote()
+        confirmed = {**quote(), 'confirmed': True, 'observed_at': '2026-10-18T02:00:00+00:00'}
+        later = {**quote(), 'observed_at': '2026-10-18T03:00:00+00:00'}
+        feed, _ = refresh([race()], collector=lambda _: provisional, pause=0)
+        self.assertEqual(feed['results'][0]['snapshot'], provisional)
+        for incoming in [confirmed, later]:
+            feed, _ = refresh([race()], feed, collector=lambda _: incoming, pause=0)
+            self.assertEqual(feed['results'][0]['snapshot'], confirmed)
+
     def test_retained_quotes_keep_source_precision_time_and_direction(self):
         prior = quote()
         previous = {'provider': 'kdreams', 'results': [{'ok': True, 'snapshot': prior}]}
@@ -82,7 +92,11 @@ class OfficialOddsTests(unittest.TestCase):
             self.assertFalse((Path(folder) / 'fallback/exacta').exists())
 
     def test_race_day_quarter_hour_window_and_delayed_final_slot_are_preserved(self):
-        for stamp, allowed in [('2026-10-17T22:59:00+00:00', False),
+        for stamp, allowed in [('2026-10-17T11:59:00+00:00', False),
+                               ('2026-10-17T12:00:00+00:00', True),
+                               ('2026-10-17T14:45:00+00:00', True),
+                               ('2026-10-17T15:00:00+00:00', True),
+                               ('2026-10-17T22:59:00+00:00', True),
                                ('2026-10-17T23:00:00+00:00', True),
                                ('2026-10-18T11:30:00+00:00', True),
                                ('2026-10-18T11:31:00+00:00', False)]:

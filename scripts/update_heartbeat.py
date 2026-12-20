@@ -8,6 +8,8 @@ from urllib.error import HTTPError,URLError
 from urllib.request import Request,urlopen
 from zoneinfo import ZoneInfo
 
+from official_odds import odds_date
+
 JST=ZoneInfo('Asia/Tokyo')
 REPOSITORY='itaingtr/keirin-lineup2'
 
@@ -21,9 +23,9 @@ def card_request(now):
 def slot_request(now):
     local=now.astimezone(JST)
     if local.minute==0 or (local.hour,local.minute)==(23,30):return card_request(now)
-    minute=local.hour*60+local.minute
-    if local.minute%15==0 and 8*60<=minute<=20*60+30:
-        return {'mode':'odds','date':''}
+    target = odds_date(now)
+    if local.minute % 15 == 0 and target:
+        return {'mode': 'odds', 'date': target}
     return None
 
 

@@ -12,7 +12,8 @@ import subprocess
 import time
 from urllib.request import Request,urlopen
 from display_json import encode
-from export_pages import export,materialize_card,page_date
+from export_pages import export
+from published_card import materialize_card, page_date
 from published_card import git_read,read_published,parse_page
 from refresh_exacta import valid_saved,ODDS_SCHEDULES
 from rakuten_marks import CUTOVER, collect_marks, validate_marks, stage_marks

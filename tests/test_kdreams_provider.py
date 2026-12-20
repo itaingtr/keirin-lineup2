@@ -272,7 +272,7 @@ class KdreamsProviderTests(unittest.TestCase):
             markup=card(False).replace('Ｓ級予選',kind).replace('racecard_table','not_a_card')
             self.assertIsNone(parse_card(Document(markup).root,URL,MEETING))
 
-    def test_collect_cards_never_requests_odds_and_omits_unpublished_meeting(self):
+    def test_collect_cards_keeps_the_riders_when_lineup_is_unpublished(self):
         calls=[]
         def read(url):
             calls.append(url)
@@ -281,10 +281,37 @@ class KdreamsProviderTests(unittest.TestCase):
         self.assertEqual(data['provider'],'kdreams');self.assertEqual(data['expected_races'],1)
         self.assertFalse(any('pageType=odds' in url for url in calls))
         def unpublished(url):return Document(calendar() if '/racecard/' in url else card(False)).root,STAMP
-        with self.assertRaises(ValueError):collect_cards('2026-10-18',unpublished)
+        race=collect_cards('2026-10-18',unpublished)['races'][0]
+        self.assertIsNone(race['lineup'])
+        self.assertEqual(len(race['players']),3)
+
+    def test_broken_race_or_competition_does_not_stop_later_races(self):
+        from render_races import validate
+        cards = dict(festival_card(n,kind='Ｓ級予選') for n in range(1,5))
+        urls = list(cards)
+        cards[urls[1]] = cards[urls[1]].replace('p002','p001')
+        cards[urls[2]] = cards[urls[2]].replace('>◎<','>未知<').replace('15:23','未定')
+        schedule = calendar().replace('高知','小倉').replace('gr2','gr5').replace(
+            '<a href="'+URL+'">6R</a>',''.join('<a href="'+url+'">R</a>' for url in urls))
+        def read(url):
+            if url == urls[0]:
+                raise TimeoutError('unavailable')
+            return Document(cards.get(url,schedule)).root,STAMP
+        dataset = collect_cards('2026-11-21',read)
+        self.assertEqual(list(dataset['pending_races']),urls[:1])
+        races = validate(dataset)[1]
+        self.assertEqual([r['race'] for r in races],[2,3,4])
+        self.assertTrue(races[0]['lineupPending'])
+        self.assertEqual(races[0]['groups'][0][0]['riders'],[1,2,3])
+        self.assertEqual(races[1]['players'][0]['mark'],'')
+        self.assertEqual(races[1]['startTime'],'')
+        self.assertNotIn('lineupPending',races[2])
 
     def test_exacta_columns_are_first_place_rows_second_and_precision_is_retained(self):
         quote=parse_exacta(Document(card()+matrix()).root,ODDS,STAMP)
+        self.assertNotIn('confirmed',quote)
+        final=parse_exacta(card()+'<span class="icon_confirmed">確定オッズ</span>'+matrix(),ODDS,STAMP)
+        self.assertTrue(final['confirmed'])
         prices={(q['first'],q['second']):q['value'] for q in quote['odds']}
         self.assertEqual(prices[1,2],12.125);self.assertEqual(prices[2,1],21.125)
         self.assertEqual(quote['provider'],'kdreams');self.assertEqual(quote['parser_version'],2)

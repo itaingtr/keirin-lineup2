@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 import shutil
 
-from export_pages import export, materialize_card
+from export_pages import export
+from published_card import materialize_card
 from kdreams_provider import collect_cards, collect_quote, fetch
 from source_http import cells
 from official_odds import blank_feed, refresh, should_collect

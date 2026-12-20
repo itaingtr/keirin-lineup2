@@ -19,17 +19,9 @@ def _compact_odds(page, site, output):
     """Keep archived readers intact; compact cards use their checked date."""
     if 'data-initial-odds' not in page:
         return page
-    old = r"const pageDate = document.querySelector('.eyebrow')?.textContent.match(/(\d{4})\.(\d{2})\.(\d{2})/);"
-    new = r"""const compactDate = document.body.dataset.allResultsDate;
-      const pageDate = /^\d{8}$/.test(compactDate || '')
-        ? [compactDate,compactDate.slice(0,4),compactDate.slice(4,6),compactDate.slice(6,8)]
-        : document.querySelector('.eyebrow')?.textContent.match(/(\d{4})\.(\d{2})\.(\d{2})/);"""
     for source, previous, name in [('odds-current.js','odds-current-rakuten.js',ODDS_ASSETS[0]),
                                    ('odds-comparison.js','odds-comparison.js',ODDS_ASSETS[1])]:
         script = (Path(site)/source).read_text()
-        if script.count(old) != 1:
-            raise ValueError('Compact odds date reader differs: '+source)
-        script = script.replace(old,new,1)
         if source == 'odds-current.js':
             script = script.replace('new URL(link.href).pathname','new URL(link.dataset.raceSource || link.href).pathname')
         url = publish_asset(output, name, script.encode())

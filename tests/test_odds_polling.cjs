@@ -13,8 +13,8 @@ function feed(offset=0,age=0){
   observed_at:new Date(realNow-3600000+age).toISOString(),odds:[1,2,3].flatMap(first=>[1,2,3].filter(second=>second!==first).map(second=>({first,second,value:first*10+second+.25+offset})))}}))};
 }
 function rider(no){return '<div class="rider"><span class="score">100</span><span class="car">'+no+'</span><span class="name">選手'+no+'</span></div>';}
-async function open(auto=true,date=today){
- let current=feed(),clock=realNow,loads=0,fail=false,visible=true;
+async function open(auto=true,date=today,now=realNow){
+ let current=feed(),clock=now,loads=0,fail=false,visible=true;
  const intervals=[],errors=[];
  const rows=races.map(r=>'<tr><td class="race"><a class="race-link" href="'+r.source+'">1R</a></td><td class="lineup-cell"><div class="lineup"><div class="line-group">'+[1,2,3].map(rider).join('')+'</div></div></td></tr>').join('');
  const dom=new JSDOM('<!doctype html><body'+(auto?' data-auto-odds="true"':'')+(compact?' data-all-results-date="'+date.replaceAll('-','')+'"':'')+'>'+(compact?'<h1>出走表</h1>':'<div class="eyebrow">KEIRIN · '+date.replaceAll('-','.')+'</div>')+'<table><tbody id="rows" data-initial-odds data-odds-primary="number">'+rows+'</tbody></table><script>const races='+JSON.stringify(races)+';</script></body>',{
@@ -76,6 +76,13 @@ async function protectedPages(){
  const archive=await open(false);
  try{assert.equal(archive.intervals.length,0);const count=archive.loads();archive.advance(15*60*1000);await archive.visibility();assert.equal(archive.loads(),count);assert.deepEqual(archive.errors,[]);}
  finally{archive.dom.window.close();}
+ const evening=await open(true,'2027-01-01',Date.parse('2026-12-31T20:59:00+09:00'));
+ try{
+  assert.equal(evening.loads(),0);
+  evening.advance(60000);await evening.tick();
+  assert.equal(evening.loads(),1);assert.equal(price(evening.rows[0]),'12.3');
+  evening.advance(3*3600000);await evening.tick();assert.equal(evening.loads(),2);
+ }finally{evening.dom.window.close();}
  const future=await open(true,'2099-01-01');
  try{assert.equal(future.loads(),0);future.advance(15*60*1000);await future.tick();assert.equal(future.loads(),0,'future page does not request today odds');assert.deepEqual(future.errors,[]);}
  finally{future.dom.window.close();}

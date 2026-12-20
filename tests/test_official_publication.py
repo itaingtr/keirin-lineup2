@@ -23,6 +23,30 @@ def dataset():
 
 
 class OfficialPublicationTests(unittest.TestCase):
+    def test_pending_links_survive_race_identity_failure_and_change_the_export(self):
+        from keirin_jp_provider import enrich_cards
+        original = dataset()
+        bad = deepcopy(original['races'][0])
+        bad.update(race=7,source=URL.replace('0006/', '0007/'))
+        original.update(expected_races=2, pending_races={})
+        original['races'].insert(0, bad)
+        class Client:
+            receipts = [{'provider':'keirin.jp', 'url':'https://keirin.jp/pc/dfw/dataplaza/guest/raceprogram?KCD=74&KST=20261018', 'observed_at':STAMP}]
+            def cards(self, code, day):
+                players = {p['no']: {**p, 'entry_status':''} for p in bad['players']}
+                return {6: {'race_type':'S級予選', 'players':players}}, STAMP
+        data = enrich_cards(original, Client(), include_history=False)
+        self.assertEqual(data['expected_races'], 1)
+        self.assertIn(bad['source'], data['pending_races'])
+        payload, races = build_card(data, STAMP)
+        self.assertEqual([r['race'] for r in races], [6])
+        self.assertIn('高知 7R</a>', payload['html'])
+        self.assertIn('1 選手1', payload['html'])
+        self.assertIn('href="'+bad['source']+'"', payload['html'])
+        resolved = deepcopy(payload)
+        resolved['pending_races'] = {}
+        self.assertNotEqual(card_fingerprint(resolved), card_fingerprint(payload))
+
     def test_history_refresh_retains_cached_day_when_another_day_is_refreshed(self):
         fresh = dataset()
         race = fresh['races'][0]
@@ -93,7 +117,7 @@ class OfficialPublicationTests(unittest.TestCase):
                  patch('kdreams_provider.collect_cards',side_effect=ValueError('calendar unavailable')), \
                  patch('official_publication.refresh',return_value=(fresh,{'observations':1})) as quotes, \
                  patch('official_publication.publish_feed',return_value='verified-odds-commit') as publish, \
-                 patch('official_publication.export') as export_page:
+                 patch('frontend.export') as export_page:
                 clock.now.return_value=datetime.fromisoformat('2026-10-18T05:00:00+00:00')
                 main()
                 quotes.assert_called_once_with(races,None)
@@ -161,15 +185,16 @@ class OfficialPublicationTests(unittest.TestCase):
                  patch('official_publication.read_published', return_value=(payload, races, '2026-10-18')), \
                  patch('official_publication.git_read', return_value=None), \
                  patch('official_publication.saved_odds', return_value=None), \
-                 patch('official_publication.refresh',return_value=({}, {'observations':0})), \
+                 patch('official_publication.refresh',return_value=({}, {'observations':0})) as quotes, \
                  patch('kdreams_provider.collect_cards', return_value=fresh_dataset), \
                  patch('official_publication.enrich_cards', side_effect=lambda dataset,**kwargs:dataset), \
                  patch('official_publication.enrich_start_flags', side_effect=lambda dataset,**kwargs:dataset), \
-                 patch('official_publication.export', side_effect=ValueError('invalid public layout')), \
+                 patch('frontend.export', side_effect=ValueError('invalid public layout')), \
                  patch('official_publication.publish_feed') as shared_publication:
                 clock.now.return_value = datetime.fromisoformat('2026-10-17T23:10:00+00:00')
                 with self.assertRaisesRegex(ValueError, 'invalid public layout'):
                     main()
+                quotes.assert_called_once()
                 shared_publication.assert_not_called()
                 self.assertFalse(any(call.args[0] in ('commit', 'push') for call in git_call.call_args_list))
 

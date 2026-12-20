@@ -5,7 +5,8 @@ import sys
 import tempfile
 import unittest
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
-from export_pages import public_html,page_date,export,materialize_card
+from export_pages import public_html, export
+from published_card import materialize_card, page_date
 from published_card import parse_page
 from rider_details import validate_details
 

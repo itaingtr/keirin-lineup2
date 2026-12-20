@@ -119,8 +119,11 @@ def validate(dataset):
                 players[-1]['absent']=p.get('absent',False)
                 if 'identity_source' in p:
                     players[-1]['identitySource']=dict(p['identity_source'])
+        pending = source_id['provider'] == 'kdreams' and r['lineup'] is None
+        groups = [[{'type': 'riders', 'riders': sorted(numbers)}]] if pending else parse_lineup(r['lineup'], numbers)
         normalized.append({'venue': venue, 'race': number, 'source': source, 'raceType': race_type,
-                           'startTime': start_time, 'players': players, 'groups': parse_lineup(r['lineup'], numbers),
+                           'startTime': start_time, 'players': players, 'groups': groups,
+                           **({'lineupPending': True} if pending else {}),
                            'averageScore': sum(p['rawScore'] for p in players) / len(players),
                            'venueCode': venue_code, 'venueSlug': source.split('/')[3] if source_id['provider']=='kdreams' else VENUES[venue_code][1],
                            'meetingStart': start, 'meetingDay': int(day),
@@ -143,6 +146,22 @@ def available_dates(site, target):
     return sorted(dates, reverse=True)
 
 
+def pending_links(dataset, target):
+    """Keep each checked schedule link usable when a detail row is incomplete."""
+    from venues import identity, VENUES
+    links = []
+    for url, roster in dataset.get('pending_races', {}).items():
+        key = identity(url)
+        require(key['provider'] == 'kdreams' and key['date'] == target.strftime('%Y%m%d'),
+                'Pending link date or provider differs')
+        label = f"{VENUES[key['code']][0]} {key['race']}R"
+        names = '　'.join(f'{no} {name}' for no, name in roster)
+        links.append(f'<div><a href="{html.escape(url)}">{html.escape(label)}</a>　{html.escape(names)}</div>')
+    if not links:
+        return ''
+    return '<aside class="pending-races"><strong>詳細を確認中にゃ。選手は直近の取得分にゃ。元の出走表はこちらにゃ。</strong>' + ''.join(links) + '</aside>'
+
+
 def render(dataset, site=None, template=None):
     target, races, grades = validate(dataset)
     site = Path(site) if site is not None else ROOT / 'site'
@@ -160,7 +179,7 @@ def render(dataset, site=None, template=None):
             path = normal
         selected = ' selected' if day == target else ''
         options.append(f'<option value="{base_path}{path}/"{selected}>{day.month}月{day.day}日</option>')
-    values = {'TITLE': html.escape(label + ' S級戦 並びと選手一覧'),
+    values = {'PENDING': pending_links(dataset, target), 'TITLE': html.escape(label + ' S級戦 並びと選手一覧'),
               'HEADER': f'<header><div class="eyebrow">KEIRIN · {target:%Y.%m.%d}</div><h1>{label} S級戦｜並び・選手一覧</h1><p class="intro">{summary}</p></header>',
               'DATE_OPTIONS': ''.join(options), 'COUNT': f'{len(races)} / {len(races)} レース',
               'RACES': script_json(races), 'VIDEO_GRADES': script_json(grades), 'BASE': './', 'PROVIDER_NAME': 'エンジョイ' if dataset.get('provider') == 'enjoy' else 'ウィンチケット', 'STATS_NOTE': 'S/B・決まり手はエンジョイ掲載の現級集計値で、他サイトと集計期間が異なる場合があります。' if dataset.get('provider') == 'enjoy' else '選手成績はウィンチケット掲載の直近4か月の値です。予想印のない選手は空欄です。'}

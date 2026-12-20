@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 from display_json import encode
 from public_assets import publish_asset
-from published_card import parse_page
+from published_card import parse_page, page_date
 from venues import identity
 from rakuten_marks import CUTOVER, validate_marks
 from render_races import script_json
@@ -37,13 +37,6 @@ body{width:calc(100vw / 1.2544);zoom:1.2544;overflow:visible}
 .table-wrap .video-actions{margin-left:auto}
 }
 </style>'''
-
-
-def page_date(page):
-    days={identity(race['source'])['date'] for race in parse_page(page)}
-    if len(days)!=1:
-        raise ValueError('Mixed race dates')
-    return days.pop()
 
 
 def history_video_links(page):
@@ -173,21 +166,6 @@ def public_html(page,day,marks=None,identities=None,details=None):
     if parse_page(result)!=expected or '/open-web?' in result:
         raise ValueError('Do not alter race data or retain server-only links')
     return result
-
-
-def materialize_card(card,site):
-    day=card['target_date'].replace('-','');site=Path(site)
-    if page_date(card['html'])!=day:
-        raise ValueError('Saved card date mismatch')
-    current=site/'index.html'
-    if current.exists() and page_date(current.read_text())>day:
-        raise ValueError('Refusing to regress the public top page')
-    dated=site/('line'+day+'.html');dated.mkdir(parents=True,exist_ok=True)
-    current.write_text(card['html']);(dated/'index.html').write_text(card['html'])
-    for name,body in card['assets'].items():
-        if name not in ('media.json','odds.json','odds-config.json','rakuten-marks.json','rider-identities.json','rider-details.json'):
-            raise ValueError('Unexpected display asset')
-        (dated/name).write_text(body)
 
 
 def daily_previous_page(site,output,page,day):

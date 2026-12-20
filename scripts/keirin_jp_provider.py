@@ -171,7 +171,8 @@ def parse_results(payload, code, day, number, meeting_start, entries, *, allow_a
 
 
 class OfficialClient:
-    def __init__(self, pause=0.5):
+    def __init__(self, pause=0.5, *, partial=False):
+        self.partial = partial
         self.opener = build_opener(OfficialRedirect(), HTTPCookieProcessor(CookieJar()))
         self.pause = pause; self.started = False
         self.programs = {}; self.card_cache = {}; self.receipts = []
@@ -219,7 +220,28 @@ class OfficialClient:
         key = (code, day)
         if key not in self.card_cache:
             data, observed = self._json(code, day, 1, 'JSJ002')
-            self.card_cache[key] = (parse_cards(data), observed)
+            try:
+                cards = parse_cards(data)
+            except (KeyError, TypeError, ValueError):
+                # An unreadable row must not invalidate the rest of the program.
+                cards = {}
+                rejected = set()
+                if not self.partial or not isinstance(data, dict) or not isinstance(data.get('raceInfo'), list):
+                    raise
+                for row in data['raceInfo']:
+                    try:
+                        parsed = parse_cards({'raceInfo': [row]})
+                    except (KeyError, TypeError, ValueError):
+                        continue
+                    number = next(iter(parsed))
+                    if number in cards or number in rejected:
+                        rejected.add(number)
+                        cards.pop(number, None)
+                    else:
+                        cards.update(parsed)
+                if not cards:
+                    raise
+            self.card_cache[key] = (cards, observed)
             self.receipts.append({'provider': PROVIDER, 'url': program_url(code, day), 'observed_at': observed, 'kind': 'entries'})
         return self.card_cache[key]
 
@@ -261,32 +283,51 @@ class OfficialClient:
 def enrich_cards(dataset, client=None, *, include_history=True):
     """Verify the complete current card and attach only earlier meeting results."""
     require(dataset.get('provider') == 'kdreams', 'Official enrichment needs a fresh K Dreams card')
-    result = deepcopy(dataset); client = client or OfficialClient()
+    result = deepcopy(dataset); client = client or OfficialClient(partial='pending_races' in dataset)
     meetings = {}
     for race in result['races']:
         ident = identity(race['source']); require(ident['provider'] == 'kdreams', 'Mixed source cards')
         require(ident['date'] == result['target_date'].replace('-', ''), 'Official target date differs')
         meetings.setdefault((ident['code'], ident['start'], ident['date']), []).append(race)
+    assigned, verified = set(), []
     for (code, start, target), races in meetings.items():
-        cards, observed = client.cards(code, target)
+        try:
+            cards, observed = client.cards(code, target)
+        except (ValueError, KeyError, OSError, TypeError) as error:
+            print('PROGRAM PENDING', code, target, str(error)[:160], flush=True)
+            cards = {}
         current = {}
         for race in races:
-            require(race['race'] in cards, 'Official current race is missing')
-            entries = cards[race['race']]['players']
-            require(set(entries) == {p['no'] for p in race['players']}, 'Official current cars differ from K Dreams')
-            require(cards[race['race']]['race_type'].startswith('S級'), 'Official race class differs')
-            for player in race['players']:
-                entry = entries[player['no']]
-                require(compact(player['name']) == entry['name'] and player['period'] == entry['period'], 'K Dreams/official car, name or period differs')
-                require(not player.get('player_id') or player['player_id'] == entry['player_id'], 'Official registration number differs')
-                player['player_id'] = entry['player_id']
-                player['identity_source'] = {'provider': PROVIDER, 'url': program_url(code, target),
-                                             'race_number': race['race'], 'observed_at': observed}
-                player['absent'] = player.get('absent', False) or entry['absent']
-                player['entry_status'] = entry['entry_status']
-                player['meeting_results'] = []
-                require(entry['player_id'] not in current, 'Duplicate official current rider')
-                current[entry['player_id']] = player
+            matched = {}
+            try:
+                require(race['race'] in cards, 'Official current race is missing')
+                entries = cards[race['race']]['players']
+                require(set(entries) == {p['no'] for p in race['players']}, 'Official current cars differ from K Dreams')
+                require(cards[race['race']]['race_type'].startswith('S級'), 'Official race class differs')
+                for player in race['players']:
+                    entry = entries[player['no']]
+                    require(compact(player['name']) == entry['name'] and player['period'] == entry['period'], 'K Dreams/official car, name or period differs')
+                    require(not player.get('player_id') or player['player_id'] == entry['player_id'], 'Official registration number differs')
+                    player['player_id'] = entry['player_id']
+                    player['identity_source'] = {'provider': PROVIDER, 'url': program_url(code, target),
+                                                 'race_number': race['race'], 'observed_at': observed}
+                    player['absent'] = player.get('absent', False) or entry['absent']
+                    player['entry_status'] = entry['entry_status']
+                    player['meeting_results'] = []
+                    require(entry['player_id'] not in assigned and entry['player_id'] not in matched, 'Duplicate official current rider')
+                    matched[entry['player_id']] = player
+            except (ValueError, KeyError, TypeError) as error:
+                if 'pending_races' not in result:
+                    raise
+                print('IDENTITY PENDING', race['source'], str(error)[:160], flush=True)
+                result['pending_races'][race['source']] = [
+                    [p['no'], p['name']] for p in race['players']]
+                continue
+            current.update(matched)
+            assigned.update(matched)
+            verified.append(race)
+        if not current:
+            continue
         first, last = datetime.strptime(start, '%Y%m%d').date(), datetime.strptime(target, '%Y%m%d').date()
         for offset in range((last - first).days if include_history else 0):
             day = (first + timedelta(days=offset)).strftime('%Y%m%d')
@@ -310,14 +351,19 @@ def enrich_cards(dataset, client=None, *, include_history=True):
                     print('OFFICIAL HISTORY RACE PENDING', code, day, number, str(error)[:160], flush=True)
                     continue
                 for identifier in matching:
-                    require(identifier not in seen, 'Rider appears in multiple official races on one day')
+                    if identifier in seen:
+                        continue
                     seen.add(identifier)
                     if identifier in history:
-                        current[identifier]['meeting_results'].append(history[identifier])
+                        try:
+                            record = validate_history([history[identifier]], races[0]['source'])
+                        except (ValueError, KeyError, TypeError) as error:
+                            print('RESULT PENDING', code, day, number, str(error)[:160], flush=True)
+                            continue
+                        current[identifier]['meeting_results'].extend(record)
             print('OFFICIAL HISTORY', code, day, len(seen), 'riders verified', flush=True)
-        for race in races:
-            for player in race['players']:
-                player['meeting_results'] = validate_history(player['meeting_results'], race['source'])
         print('OFFICIAL IDENTITIES', code, target, len(current), 'riders verified', flush=True)
+    result['races'] = verified
+    result['expected_races'] = len(verified)
     result['history_sources'] = deepcopy(client.receipts)
     return result

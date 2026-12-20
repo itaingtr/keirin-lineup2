@@ -15,9 +15,9 @@ const feed={results:[{ok:true,snapshot}]};
 function rider(n){return '<div class="rider"><span class="score">100</span><span class="car">'+n+'</span><span class="name">選手'+n+'</span></div>';}
 function lineup(contested){return '<div class="lineup"><div class="line-group">'+rider(1)+(contested?'<div class="contest-pair">'+rider(7)+rider(3)+'</div>':rider(7)+rider(3))+'</div><div class="line-group">'+rider(2)+rider(6)+'</div><div class="line-group">'+rider(5)+rider(4)+'</div></div>';}
 
-async function open({enabled=true,contested=true}={}){
+async function open({enabled=true,contested=true,pending=false}={}){
  const race={source,players:Array.from({length:7},(_,i)=>({no:i+1,name:'選手'+(i+1)}))};
- const row='<tr><td class="race"><a class="race-link" href="'+source+'">12R</a></td><td class="lineup-cell">'+lineup(contested)+'</td></tr>';
+ const row='<tr><td class="race"><a class="race-link" href="'+source+'">12R</a></td><td class="lineup-cell">'+(pending?'<small data-lineup-pending>車番順</small>':'')+lineup(contested)+'</td></tr>';
  const errors=[];let loads=0;
  const dom=new JSDOM('<!doctype html><body'+(enabled?' data-contest-odds="true"':'')+(compact?' data-all-results-date="20200101"':'')+'>'+(compact?'<h1>1月1日 全1レース・7人</h1>':'<div class="eyebrow">KEIRIN · 2020.01.01</div>')+'<table><tbody id="rows" data-initial-odds data-odds-primary="number">'+row+'</tbody></table><script>const races='+JSON.stringify([race])+';</script></body>',{
   url:'https://itaingtr.github.io/keirin-lineup2/',runScripts:'dangerously',beforeParse(w){
@@ -85,6 +85,12 @@ async function unchangedRules(){
 }
 
 (async()=>{await contestedCurrent();await unchangedRules();
+ const pending=await open({pending:true,contested:false});
+ try{
+  assert.equal(pending.row.querySelectorAll('.rider-odds').length,7);
+  assert.equal(pending.row.querySelectorAll('.exacta-line-pair').length,0);
+  assert.deepEqual(pending.errors,[]);
+ }finally{pending.dom.window.close();}
  assert.equal(snapshot.odds.find(x=>x.first===1&&x.second===3).value,13.625);
  assert.equal(snapshot.observed_at,'2020-01-01T01:00:00Z');
  console.log('CONTEST ODDS PASS: 1(73) positions show 17/71 then 13/31; normal pairs, prices, times and archived behavior preserved.');

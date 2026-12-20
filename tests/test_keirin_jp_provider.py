@@ -117,6 +117,9 @@ class OfficialJpTests(unittest.TestCase):
         payload={'raceInfo':[domestic,foreign]};client=OfficialClient(pause=0)
         client._json=lambda *_:(payload,FIXTURE['observed_at'])
         with self.assertRaises(ValueError):client.cards('45','20261103')
+        partial = OfficialClient(pause=0, partial=True)
+        partial._json=client._json
+        self.assertEqual(set(partial.cards('45','20261103')[0]),{12})
         selected,_=client.cards_for_races('45','20261103',{12})
         self.assertEqual(set(selected),{12});self.assertEqual(selected[12]['players'][2]['player_id'],'014534')
         with self.assertRaises(ValueError):client.cards_for_races('45','20261103',{10})

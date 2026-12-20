@@ -20,13 +20,24 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def odds_date(now):
+    """The 21:00 JST slot opens tomorrow's feed. Skip the 20:45 gap."""
+    local = now.astimezone(ZoneInfo('Asia/Tokyo'))
+    if local.hour >= 21:
+        return (local.date() + timedelta(days=1)).isoformat()
+    if (local.hour, local.minute) <= (20, 30):
+        return local.date().isoformat()
+    return None
+
+
 def should_collect(target, now, schedule=''):
+    if not schedule:
+        return bool(target) and target == odds_date(now)
+    # Retain the original grace period for legacy cron events only.
     local = now.astimezone(ZoneInfo('Asia/Tokyo'))
     if target != local.date().isoformat():
         return False
     minute = local.hour * 60 + local.minute
-    if not schedule:
-        return 8 * 60 <= minute <= 20 * 60 + 30
     require(schedule in ODDS_SCHEDULES, 'Unknown odds schedule')
     slots = (range(8 * 60, 20 * 60, 15) if schedule == ODDS_SCHEDULES[0]
              else (20 * 60, 20 * 60 + 15, 20 * 60 + 30))
@@ -118,7 +129,10 @@ def refresh(races, previous=None, *, collector=None, pause=1):
             stats['observations'] += 1
             if snapshot['status'] == 'snapshot':
                 stats['fresh_snapshots'] += 1
-                if prior and _time(snapshot['observed_at']) < _time(prior['observed_at']):
+                if prior and prior.get('confirmed') is True and snapshot.get('confirmed') is not True:
+                    results.append({'ok': True, 'snapshot': prior, 'last_check_status': 'source_provisional'})
+                    stats['retained'] += 1
+                elif prior and _time(snapshot['observed_at']) < _time(prior['observed_at']):
                     results.append({'ok': True, 'snapshot': prior, 'last_check_status': 'source_older'})
                     stats['retained'] += 1
                 else:

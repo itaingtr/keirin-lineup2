@@ -9,12 +9,34 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
 from publication_state import card_digest,artifact_digest,is_confirmed,read_receipt
 from official_publication import build_card,main
-from export_pages import materialize_card
+from published_card import materialize_card
 from test_official_publication import dataset
 from test_kdreams_provider import STAMP
 
 
 class PublicationStateTests(unittest.TestCase):
+    def test_frontend_reads_checked_files_without_collecting_or_writing_data(self):
+        from frontend import release
+        card, races = build_card(dataset(), STAMP)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            site = root / 'site'
+            materialize_card(card, site)
+            before = artifact_digest(site)
+            with patch('frontend.read_published', return_value=(card, races, card['target_date'])), \
+                 patch('frontend.saved_odds', return_value=None), \
+                 patch('frontend.subprocess.check_output', return_value='commit'), \
+                 patch('frontend.export', return_value={'target_date': card['target_date'], 'races': 1, 'riders': 3}), \
+                 patch('kdreams_provider.collect_cards', side_effect=AssertionError('unexpected source request')):
+                release(root, root/'work', 'ref', 'run-1-1')
+                report = json.loads((root/'work/report.json').read_text())
+                self.assertEqual(report['card_sha256'], card_digest(card))
+                self.assertEqual(report['mode'], 'frontend')
+                self.assertEqual(artifact_digest(site), before)
+                (site/'index.html').write_text('different snapshot')
+                with self.assertRaisesRegex(ValueError, 'Saved data advanced'):
+                    release(root, root/'work', 'ref', 'run-2-1')
+
     def test_staged_card_is_not_published_until_matching_http_receipt_exists(self):
         card,_=build_card(dataset(),STAMP)
         self.assertFalse(is_confirmed(None,card))
@@ -52,8 +74,8 @@ class PublicationStateTests(unittest.TestCase):
                      patch('kdreams_provider.collect_cards',side_effect=ValueError('source unavailable') if source_failed else None,return_value=dataset()), \
                      patch('official_publication.enrich_cards',side_effect=lambda d,**kwargs:d), \
                      patch('official_publication.enrich_start_flags',side_effect=lambda d,**kwargs:d), \
-                     patch('official_publication.export',return_value={'target_date':'2026-10-18'}) as export, \
-                     patch('official_publication.artifact_digest',return_value='artifact-hash'):
+                     patch('frontend.export',return_value={'target_date':'2026-10-18'}) as export, \
+                     patch('frontend.artifact_digest',return_value='artifact-hash'):
                     clock.now.return_value=datetime.fromisoformat('2026-10-18T05:00:00+00:00')
                     main();export.assert_called_once()
                     report=json.loads((root/'work/report.json').read_text())
