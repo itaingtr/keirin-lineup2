@@ -212,6 +212,16 @@ class KdreamsProviderTests(unittest.TestCase):
         markup=contested_lineup().replace(CONTEST_OPEN+CONTEST_SEVEN+CONTEST_THREE+CONTEST_CLOSE,old)
         self.assertEqual(parse_lineup(Document(markup).root,list(range(1,8))),'1(73)/26/54')
 
+    def test_toyohashi_single_role_on_only_follower(self):
+        def rider(n):
+            return f'<span class="icon_p"><span class="p00{n}">{n}</span></span>'
+        lineup = LINE_SPACE.join([rider(1)+rider(6), rider(2)+rider(7),
+                                  rider(5)+CONTEST_THREE, rider(4)])
+        markup = '<div class="line_position">'+lineup+'</div>'
+        self.assertEqual(parse_lineup(Document(markup).root, list(range(1,8))), '16/27/53/4')
+        with self.assertRaises(ValueError):
+            parse_lineup(Document(markup.replace(LINE_SPACE+rider(4),rider(4))).root, list(range(1,8)))
+
     def test_broken_competing_markers_are_rejected_instead_of_flattened(self):
         source=contested_lineup()
         malformed=[source.replace(CONTEST_OPEN,''),source.replace(CONTEST_CLOSE,''),

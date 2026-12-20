@@ -165,12 +165,19 @@ def parse_lineup(doc, numbers):
     if len(positions) != 1:
         raise MissingLineup('K Dreams lineup not published')
     groups, units, competing = [], [], None
+    # Toyohashi 2026-12-20 11R shows 53 with a lone role icon on 3.
+    # A role on the sole follower is not a second contender. Never guess
+    # when multiple riders are marked or a bracket is missing.
+    role_count = sum('p113' in classes(n) for n in positions[0].find_all())
+    lone_follower = False
     for node in positions[0].children:
         if not isinstance(node, Node):
             continue
         tokens = set(classes(node))
         riders = [int(token[1:]) for child in node.find_all() for token in classes(child) if re.fullmatch(r'p00[1-9]', token)]
         opening, closing = 'bracket_open' in tokens, 'bracket_close' in tokens
+        if lone_follower and 'space' not in tokens:
+            raise ValueError('Unexpected rider after isolated K Dreams role')
         if opening or closing:
             require('icon_p' in tokens and 'space' not in tokens and not riders and not (opening and closing),
                     'Invalid K Dreams competing-position marker')
@@ -184,6 +191,7 @@ def parse_lineup(doc, numbers):
                 competing = None
             continue
         if 'space' in tokens:
+            lone_follower = False
             require(competing is None, 'K Dreams line break inside a competing position')
             if units:
                 groups.append(''.join(units)); units = []
@@ -196,11 +204,10 @@ def parse_lineup(doc, numbers):
                 require(len(riders) == 1, 'Nested K Dreams competing rider groups are invalid')
                 competing.extend(riders)
             else:
-                # Older cards can put both riders in one icon. Current cards
-                # use separate icons between bracket_open/bracket_close. An
-                # isolated p113 (競り) icon must never be flattened silently.
-                require(len(riders) > 1 or not any('p113' in classes(c) for c in node.find_all()),
-                        'K Dreams competing rider lacks position brackets')
+                if len(riders) == 1 and any('p113' in classes(c) for c in node.find_all()):
+                    require(role_count == 1 and len(units) == 1 and units[0].isdigit(),
+                            'K Dreams competing rider lacks position brackets')
+                    lone_follower = True
                 units.append('(' + ''.join(map(str, riders)) + ')' if len(riders) > 1 else str(riders[0]))
         elif competing is not None:
             raise ValueError('Unexpected K Dreams node inside a competing position')
