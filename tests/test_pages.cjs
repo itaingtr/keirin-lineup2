@@ -55,6 +55,7 @@ const activeWindows=[];
    window.fetch=async input=>{
     const u=new URL(String(input),window.document.baseURI);
     if(u.hostname==='raw.githubusercontent.com'){
+     if(u.pathname==='/itaingtr/keirin-lineup2/exacta-predictions/'+report.target_date+'.json')return {ok:false};
      const saved=new URL(config.endpoint);assert.equal(u.origin+u.pathname,saved.origin+saved.pathname);
      return {ok:true,json:async()=>feed};
     }

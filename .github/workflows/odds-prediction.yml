@@ -7,7 +7,7 @@ on:
         type: string
         required: true
 permissions:
-  contents: read
+  contents: write
 jobs:
   inputs:
     runs-on: ubuntu-latest
@@ -29,4 +29,25 @@ jobs:
           path: prediction-inputs/*.json
           if-no-files-found: ignore
           retention-days: 14
-      # 次の担当は predict.json と final.json の処理を別々のステップで追加するにゃ。
+      - name: Forecast and score on the isolated exacta-predictions branch
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          branch=exacta-predictions
+          # Replay against the winning revision on concurrent notifications.
+          for attempt in 1 2 3 4; do
+            store="$RUNNER_TEMP/forecast-$attempt"
+            if [[ -n "$(git ls-remote --heads origin refs/heads/$branch)" ]]; then
+              git fetch --no-tags --depth=1 origin "refs/heads/$branch"
+              git worktree add --detach "$store" FETCH_HEAD
+            else
+              git worktree add --orphan -b "initial-$attempt" "$store"
+            fi
+            python3 scripts/exacta_prediction.py "$store"
+            git -C "$store" add -A
+            if git -C "$store" diff --cached --quiet; then exit 0; fi
+            git -C "$store" commit -m 'Update exacta forecasts and confirmed scores'
+            if git -C "$store" push origin "HEAD:refs/heads/$branch"; then exit 0; fi
+          done
+          exit 1

@@ -43,3 +43,7 @@ body[data-race-card-layout] .table-wrap [data-race-metric-rank="3"]{color:#17724
 body[data-race-card-layout="20261212"] .table-wrap [data-race-metric-rank="3"]{color:#a27900}
 body[data-race-card-layout="20261212"] .table-wrap .exacta-matrix[data-odds-order="hybrid"] th.exacta-corner{position:relative}
 body[data-race-card-layout="20261212"] .table-wrap .exacta-corner-tools{left:50%;transform:translateX(-50%)}
+.exacta-corner-tools.exacta-forecast,.exacta-grade-score,.rider-odds .exacta-grade{color:#804000;background:#fff2ce;font:bold 7px/10px sans-serif;white-space:nowrap;border-radius:2px}
+.rider-odds:has(.exacta-grade){position:relative}
+.rider-odds .exacta-grade{position:absolute;right:100%;top:0;writing-mode:horizontal-tb;letter-spacing:-.35px}
+.exacta-corner-tools .exacta-grade-score{font-size:6px;letter-spacing:-.3px}
