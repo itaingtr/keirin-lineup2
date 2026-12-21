@@ -55,6 +55,7 @@ const activeWindows=[];
    window.fetch=async input=>{
     const u=new URL(String(input),window.document.baseURI);
     if(u.hostname==='raw.githubusercontent.com'){
+     if(u.pathname==='/itaingtr/keirin-lineup2/exacta-predictions/'+report.target_date+'.json')return {ok:false};
      const saved=new URL(config.endpoint);assert.equal(u.origin+u.pathname,saved.origin+saved.pathname);
      return {ok:true,json:async()=>feed};
     }
@@ -81,7 +82,7 @@ const activeWindows=[];
    assert.ok(calendar.classList.contains('refresh-button'));
    if(doc.body.dataset.cardHeader==='compact-20261115'){
     assert.equal(calendar.getAttribute('href'),'/keirin-lineup2/calendar/index.html');
-    assert.deepEqual([...doc.querySelector('.compact-quick-row').children].map(n=>n.textContent),['トップ','日程','全選手成績']);
+    assert.deepEqual([...doc.querySelector('.compact-quick-row').children].map(n=>n.textContent),['トップ','日程','全選手成績','オッズ']);
     assert.deepEqual([...doc.querySelector('.compact-date-row').children].map(n=>n.id||n.textContent),['date-select','昨日','翌日','更新']);
     assert.equal(doc.querySelector('h1').textContent,Number(day.slice(4,6))+'月'+Number(day.slice(6))+'日 全'+report.races+'レース・'+report.riders+'人');
    }else{

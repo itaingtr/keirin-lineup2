@@ -25,7 +25,10 @@
 <p><a href="https://github.com/itaingtr/keirin-lineup2/blob/main/ODDS_PREDICTION_HANDOFF.md"><strong>引き継ぎ命令書を開くにゃ</strong></a>　<a href="https://github.com/itaingtr/keirin-lineup2/actions/workflows/odds-prediction.yml">専用Actions</a></p>
 <pre>keirin-lineup2のオッズ予想を担当してにゃ。下の命令書に従い、取得通知を計算開始の合図にして、ライン・競走得点・印から二車単を予想してにゃ。確定値は答え合わせに使ってにゃ。
 https://github.com/itaingtr/keirin-lineup2/blob/main/ODDS_PREDICTION_HANDOFF.md</pre>
-<p>取得担当は出走表と楽天の確定オッズを保存し、変更分を専用ワークフローに通知するにゃ。発走前の予想用 <code>predict.json</code> と確定後の評価用 <code>final.json</code> を分けるにゃ。未確定オッズの変化や画面更新だけでは計算を開始しないにゃ。予想ロジック、予想値の継続保存、評価は次の担当の作業にゃ。</p>
+<p>取得担当は出走表と楽天の確定オッズを保存し、変更分を専用ワークフローに通知するにゃ。発走前の予想用 <code>predict.json</code> と確定後の評価用 <code>final.json</code> を分けるにゃ。未確定オッズの変化や画面更新だけでは計算を開始しないにゃ。専用Actionsで競走得点・印・ライン関係から二車単の投票割合を推定し、払戻率を75%と仮定して倍率に直すにゃ。<code>exacta-predictions</code> ブランチの日別JSONに履歴と表示用の値を分けて保存するにゃ。</p>
+<p>発走前は正式値が届くまで左上に「予想」、正式値の取得後は「更新」と表示するにゃ。確定後は組ごとの予想と確定の比から、100×exp(−平均絶対対数誤差) をレース別に左端へ載せるにゃ。全組が2倍か半分なら50点にゃ。前日までの直近30開催日分の誤差で新規予想を補正するにゃ。</p>
+<p>出走表の上下にある<a href="../odds/index.html">オッズ</a>から、日別平均・レース別成績と全組の予想・確定値を見られるにゃ。確定÷予想が1.1以上は青、0.9以下は赤、一致は黄色の1.0、ほかは黒にゃ。前日以前の出走表と二車単表では倍率の下に小さく表示するにゃ。確定値の訂正で採点データと一致しない間は点数と比率を隠すにゃ。</p>
+<p>2026年12月21日の保存カード26レース1,384通りで計算を確認したにゃ。保存済みの日別最新値に確定明示がなかったため、実測誤差と補正効果は未検証にゃ。</p>
 </section>
 <section id="frontend">
 <h2>出走表を先に出すにゃ</h2>

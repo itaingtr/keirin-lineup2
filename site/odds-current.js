@@ -52,11 +52,54 @@
     return data;
   }
   function normalizeSavedSnapshot(data) { return data; }
-  function readSnapshot(payload, raceKey, numbers) {
+  function officialSnapshot(payload, raceKey, numbers) {
     const candidate = Array.isArray(payload?.results)
       ? normalizeSavedSnapshot(payload.results.find(item => item.ok && item.snapshot?.race_key === raceKey)?.snapshot)
       : payload;
     return validate(candidate || {race_key:raceKey,bet_type:'exacta',status:'unavailable'}, raceKey, numbers);
+  }
+  function readSnapshot(payload, raceKey, numbers) {
+    const actual = officialSnapshot(payload, raceKey, numbers);
+    const prediction = payload?.forecasts?.[raceKey];
+    if (!Array.isArray(prediction?.players) || !Array.isArray(prediction.odds) || typeof races === 'undefined') return actual;
+    const race = races.find(r => new URL(r.source).pathname === raceKey);
+    if (!race || race.lineupPending || !race.startTime ||
+        prediction.start_at !== forecastDay + 'T' + race.startTime + ':00+09:00' ||
+        JSON.stringify(race.groups) !== JSON.stringify(prediction.groups) ||
+        race.players.length !== prediction.players?.length ||
+        !race.players.every(p => prediction.players.some(q => q.no === p.no &&
+          p.rawScore === q.rawScore && p.mark === q.mark && p.absent === q.absent))) return actual;
+    if (['snapshot','open'].includes(actual.status) && actual.odds.some(x => x.value !== null)) {
+      const score = prediction.score;
+      if (actual.confirmed !== true || !prediction.finished ||
+          !Number.isFinite(score) || score < 0 || score > 100) return actual;
+      // The two feeds are cached independently. Never pair a revised price with a stale score.
+      const quotes = new Map(actual.odds.map(x => [x.first + '-' + x.second, x.value]));
+      const compared = new Map();
+      for (const pair of prediction.odds) {
+        const key = pair.first + '-' + pair.second;
+        if (quotes.get(key) !== pair.actual) return actual;
+        if (pair.actual > 0 && pair.value > 0 && pair.ratio) compared.set(key, pair);
+      }
+      if (!compared.size) return actual;
+      return {...actual, score, compared:pageDay < jstDay() ? compared : null};
+    }
+    if (actual.status === 'closed' || prediction.finished || !(Date.now() < Date.parse(prediction.start_at))) return actual;
+    const odds = prediction.odds.slice();
+    for (const a of race.players) for (const b of race.players) {
+      if (a.no !== b.no && (a.absent || b.absent)) odds.push({first:a.no, second:b.no, value:null});
+    }
+    return validate({race_key:raceKey, bet_type:'exacta', status:'snapshot', forecast:true,
+      observed_at:prediction.recorded_at, odds}, raceKey, numbers);
+  }
+  const forecastDay = pageDay?.replace(/^(....)(..)(..)$/, '$1-$2-$3');
+  async function forecasts(signal) {
+    const response = await fetch('https://raw.githubusercontent.com/itaingtr/keirin-lineup2/exacta-predictions/' +
+      forecastDay + '.json?t=' + Date.now(), {cache:'no-store', signal});
+    if (!response.ok) throw new Error('forecast');
+    const data = await response.json();
+    if (data.target_date !== forecastDay || data.model !== 'exacta-v1') throw new Error('identity');
+    return data.races;
   }
   function retainConfirmed(payload) {
     if (!Array.isArray(payload?.results)) throw new Error('feed');
@@ -66,10 +109,10 @@
     for (const race of cards) {
       const key = new URL(race.source).pathname, numbers = race.players.map(player => player.no).sort((a,b) => a-b);
       let prior;
-      try { prior = readSnapshot(savedPayload, key, numbers); } catch (error) { continue; }
+      try { prior = officialSnapshot(savedPayload, key, numbers); } catch (error) { continue; }
       if (!['open','snapshot'].includes(prior.status)) continue;
       let candidate;
-      try { candidate = readSnapshot(payload, key, numbers); } catch (error) { /* Retain the validated record. */ }
+      try { candidate = officialSnapshot(payload, key, numbers); } catch (error) { /* Retain the validated record. */ }
       if (!candidate || !['open','snapshot'].includes(candidate.status)
           || (prior.confirmed === true && candidate.confirmed !== true)
           || Date.parse(candidate.observed_at) < Date.parse(prior.observed_at)) {
@@ -87,10 +130,21 @@
       if (!url) return null;
       if (autoOdds) url.searchParams.set('_refresh', String(Date.now()));
       lastFeedAttempt = Date.now();
-      const response = await fetch(url.href, {cache:'no-store', signal});
-      if (!response.ok) throw new Error('fetch');
-      const received = await response.json();
+      const enabled = autoOdds && compactDate >= '20261221' && document.body.dataset.raceCardLayout === '20261212';
+      // A slow or absent forecast branch must not block the official feed.
+      const pending = enabled ? forecasts(AbortSignal.timeout ? AbortSignal.timeout(3000) : signal)
+        .catch(() => savedPayload?.forecasts) : null;
+      let received;
+      try {
+        const response = await fetch(url.href, {cache:'no-store', signal});
+        if (!response.ok) throw new Error('fetch');
+        received = await response.json();
+      } catch (error) {
+        if (savedPayload?.results.length || !(await pending)) throw error;
+        received = {results:[]};
+      }
       const payload = autoOdds ? retainConfirmed(received) : received;
+      if (enabled) payload.forecasts = await pending;
       if (autoOdds) {
         savedPayload = payload;
         root.dispatchEvent(new CustomEvent('keirin-exacta-feed', {detail:payload}));
@@ -133,6 +187,8 @@
     const oddsRanks = rankColors ? topRanks(combinedOdds, 1) : new Map();
     const table = element('table', 'exacta-matrix');
     table.dataset.observedAt = data.observed_at;
+    if (data.forecast) table.dataset.forecast = 'true';
+    if (Number.isFinite(data.score)) table.dataset.score = data.score.toFixed(1);
     table.append(element('caption', '', '二車単 · 列1着／行2着 · 得点／単勝想定'));
     const columns = element('colgroup');
     columns.append(element('col', 'exacta-label-column'));
@@ -197,6 +253,17 @@
             const shade = shadeClass(value).trim();
             if (shade) td.classList.add(shade);
             if (value === minimums.get(first)) td.classList.add('exacta-minimum');
+          }
+          const comparison = data.compared?.get(td.dataset.combination);
+          if (comparison) {
+            const direction = value === comparison.value ? 'match' :
+          Math.round(value * 100) >= Math.round(comparison.value * 10) * 11 ? 'up' :
+          Math.round(value * 100) <= Math.round(comparison.value * 10) * 9 ? 'down' : 'neutral';
+            const ratio = element('small', 'exacta-ratio ' + direction, comparison.ratio);
+            td.title += '／予想 ' + comparison.value.toFixed(1) + '倍／確定÷予想 ' + comparison.ratio;
+            ratio.setAttribute('aria-label', '確定÷予想 ' + comparison.ratio);
+            td.append(ratio);
+            table.classList.add('exacta-compared');
           }
           if (text.length >= 6) td.classList.add('exacta-long');
         }
@@ -285,7 +352,8 @@
         status.textContent = '取得時刻：' + formatted + (data.status === 'snapshot' ? '（保存値）' : '（変動あり）');
         status.title = data.status === 'snapshot' ? '取得時点の保存値です。現在の発売状態は未確認です。' : 'オッズは変動します。';
         content.append(matrix(data, numbers, names, scores));
-        confirmedAt = Date.parse(data.observed_at);
+        confirmedAt = data.forecast ? 0 : Date.parse(data.observed_at);
+        if (data.forecast) status.textContent = status.title = '二車単の予想オッズ・計算時刻：' + formatted;
       }
       if (!['open','snapshot'].includes(data.status)) clearSummary();
     }

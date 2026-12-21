@@ -66,7 +66,9 @@
           if (!source) continue;
           const value = document.createElement('span');
           value.className = source.className + ' exacta-pair-value';
-          value.textContent = source.textContent;
+          value.textContent = source.firstChild.textContent;
+          const ratio = source.querySelector('.exacta-ratio');
+          if (ratio) value.append(ratio.cloneNode(true));
           value.title = source.title;
           value.dataset.pairCombination = combination;
           pair.append(value);
@@ -78,17 +80,18 @@
 
   function clearSummary(row) {
     row.querySelectorAll('.rider-odds').forEach(node => node.remove());
-    row.querySelector('.lineup')?.classList.remove('lineup-odds-visible');
+    row.querySelector('.lineup')?.classList.remove('lineup-odds-visible', 'exacta-compared');
   }
 
   function showSummary(row, normal) {
     if (!canShowInitial()) return;
     const observed = Date.parse(normal.dataset.observedAt);
     if (!Number.isFinite(observed) || observed < (summaryTimes.get(row) || 0)) return;
-    summaryTimes.set(row, observed);
+    summaryTimes.set(row, normal.dataset.forecast ? 0 : observed);
     initialRows.add(row);
     clearSummary(row);
     if (![...normal.querySelectorAll('td[data-combination]')].some(cell => !cell.classList.contains('exacta-unavailable'))) return;
+    const label = normal.dataset.forecast ? ' 予想：' : ' 保存値：';
     const savedAt = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(observed));
     const summaries = new Map([...normal.querySelectorAll('.exacta-column-rider')]
       .map(header => [Number(header.querySelector('.exacta-number').textContent), header.querySelector('.exacta-synthetic')]));
@@ -97,13 +100,21 @@
       const number = Number(rider.querySelector('.car').textContent);
       const band = document.createElement('span');
       band.className = 'rider-odds';
+      if (normal.dataset.forecast) band.dataset.forecast = 'true';
+      if (!bands.size && (normal.dataset.forecast || normal.dataset.score)) {
+        const badge = document.createElement('span');
+        badge.className = 'exacta-grade';
+        badge.textContent = normal.dataset.forecast ? '予想' : normal.dataset.score + '点';
+        badge.title = normal.dataset.forecast ? '二車単の予想オッズ' : '最終オッズとの一致度（100点満点）';
+        band.append(badge);
+      }
       band.dataset.observedAt = normal.dataset.observedAt;
       const summary = summaries.get(number)?.cloneNode(true);
       if (summary) {
         summary.classList.add('rider-win-odds');
         summary.dataset.car = number;
         if (summary.textContent === '—') summary.textContent = '';
-        summary.title += ' 保存値：' + savedAt;
+        summary.title += label + savedAt;
         band.append(summary);
       }
       rider.prepend(band);
@@ -113,11 +124,12 @@
       if ([...pair.children].every(value => value.classList.contains('exacta-unavailable'))) continue;
       for (const value of pair.children) {
         if (value.classList.contains('exacta-unavailable')) value.textContent = '';
-        value.title += ' 保存値：' + savedAt;
+        value.title += label + savedAt;
       }
       bands.get(owner)?.append(pair);
     }
     row.querySelector('.lineup')?.classList.add('lineup-odds-visible');
+    row.querySelector('.lineup')?.classList.toggle('exacta-compared', normal.classList.contains('exacta-compared'));
   }
 
   function applyInitial() {
@@ -128,6 +140,7 @@
       try {
         const normal = window.keirinExacta.matrixForRow(initialPayload, row);
         if (normal) showSummary(row, normal);
+        else if (row.querySelector('.rider-odds[data-forecast]')) clearSummary(row);
       } catch (error) {
         // Missing or invalid saved quotes leave the original lineup untouched.
       }

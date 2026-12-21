@@ -110,7 +110,20 @@
       tools.className = 'exacta-corner-tools';
       const time = document.createElement('time');
       time.className = 'exacta-time';
-      tools.append(state.refresh, time);
+      if (table.dataset.forecast) {
+        state.refresh.remove();
+        tools.append('予想', time);
+        tools.classList.add('exacta-forecast');
+      } else {
+        if (table.dataset.score) {
+          const grade = document.createElement('span');
+          grade.className = 'exacta-grade-score';
+          grade.textContent = table.dataset.score + '点';
+          grade.title = '最終オッズとの一致度（100点満点）';
+          tools.append(grade);
+        }
+        tools.append(state.refresh, time);
+      }
       corner.append(tools);
     }
     const time = tools.querySelector('.exacta-time');
@@ -119,9 +132,9 @@
       const value = clock.format(new Date(observed));
       if (time.textContent !== value) time.textContent = value;
       attribute(time, 'datetime', observed);
-      attribute(time, 'aria-label', '取得時刻 ' + value + 'にゃ');
+      attribute(time, 'aria-label', (table.dataset.forecast ? '計算時刻 ' : '取得時刻 ') + value + 'にゃ');
     }
-    const stale = !state.panel.hasAttribute('aria-busy') && !state.status.textContent.startsWith('取得時刻：');
+    const stale = !table.dataset.forecast && !state.panel.hasAttribute('aria-busy') && !state.status.textContent.startsWith('取得時刻：');
     attribute(time, 'data-stale', String(stale));
     attribute(time, 'title', state.status.textContent);
     attribute(state.refresh, 'title', stale ? state.status.textContent : '二車単オッズを更新するにゃ');

@@ -9,6 +9,8 @@ node tests/test_contest_odds.cjs
 node tests/test_odds_polling.cjs
 node tests/test_contest_odds.cjs "$public_dir"
 node tests/test_odds_polling.cjs "$public_dir"
+node tests/test_exacta_prediction.cjs
+node tests/test_odds_report.cjs
 node tests/test_odds_overlay.cjs "$public_dir"
 node tests/test_race_results.cjs
 node tests/test_race_result_payouts.cjs
