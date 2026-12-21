@@ -49,7 +49,7 @@ body[data-race-card-layout="20261212"] .table-wrap .exacta-corner-tools{left:50%
 .exacta-corner-tools .exacta-grade-score{font-size:6px;letter-spacing:-.3px}
 /* Past cards keep the original column widths and the two directed quotes. */
 .table-wrap .exacta-ratio{display:block;width:max-content;margin:0 auto;padding:0 1px;border-radius:2px;font:700 7px/8px system-ui,sans-serif;letter-spacing:-.15px;font-variant-numeric:tabular-nums}
-.table-wrap .exacta-value .exacta-ratio{margin-right:0}
+.table-wrap td.exacta-value .exacta-ratio{margin-right:0}
 .exacta-ratio.up{background:#e1efff;color:#064fc4}
 .exacta-ratio.down{background:#ffe7e7;color:#bf1e2e}
 .exacta-ratio.match{background:#ffe363;color:#513900}
