@@ -66,7 +66,9 @@
           if (!source) continue;
           const value = document.createElement('span');
           value.className = source.className + ' exacta-pair-value';
-          value.textContent = source.textContent;
+          value.textContent = source.firstChild.textContent;
+          const ratio = source.querySelector('.exacta-ratio');
+          if (ratio) value.append(ratio.cloneNode(true));
           value.title = source.title;
           value.dataset.pairCombination = combination;
           pair.append(value);
@@ -78,7 +80,7 @@
 
   function clearSummary(row) {
     row.querySelectorAll('.rider-odds').forEach(node => node.remove());
-    row.querySelector('.lineup')?.classList.remove('lineup-odds-visible');
+    row.querySelector('.lineup')?.classList.remove('lineup-odds-visible', 'exacta-compared');
   }
 
   function showSummary(row, normal) {
@@ -127,6 +129,7 @@
       bands.get(owner)?.append(pair);
     }
     row.querySelector('.lineup')?.classList.add('lineup-odds-visible');
+    row.querySelector('.lineup')?.classList.toggle('exacta-compared', normal.classList.contains('exacta-compared'));
   }
 
   function applyInitial() {

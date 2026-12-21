@@ -294,6 +294,14 @@ def export(site,output,repository=REPOSITORY,*,allow_missing_current_history=Fal
     finals=export_finals(site,output,dates)
     from rider_search import export_search
     rider_search=export_search(site,output) if (site/'daily-results/search.html').is_file() else None
+    if (site/'odds/index.html').is_file():
+        from public_assets import publish_asset
+        (output/'odds').mkdir(exist_ok=True)
+        report_page = (site/'odds/index.html').read_text()
+        for name in ('report.js', 'report.css'):
+            url = publish_asset(output, 'odds/'+name, (site/'odds'/name).read_bytes())
+            report_page = report_page.replace('"'+name+'"', '"'+url+'"')
+        (output/'odds/index.html').write_text(report_page)
     handoff=site/'handoff/index.html'
     if handoff.is_file():
         destination=output/'handoff/index.html'

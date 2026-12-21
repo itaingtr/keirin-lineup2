@@ -69,7 +69,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
    });
    if(expectedDate)assert.equal(info.date,expectedDate);
    assert.equal(info.title,expectedTitle||Number(info.date.slice(4,6))+'月'+Number(info.date.slice(6))+'日 全'+info.races+'レース・'+info.riders+'人');
-   assert.deepEqual(info.first,['date-select','昨日','翌日','更新']);assert.deepEqual(info.quick,['トップ','日程','全選手成績']);
+   assert.deepEqual(info.first,['date-select','昨日','翌日','更新']);assert.deepEqual(info.quick,['トップ','日程','全選手成績','オッズ']);
    assert.deepEqual(info.footQuick,info.topQuick);assert.deepEqual(info.footVenues,info.topVenues);
    assert.ok(info.rows[1].top>=info.rows[0].bottom && info.rows[2].top>=info.rows[1].bottom,'top navigation has three separate rows');
    assert.ok(info.dateWidth<=110 && info.headingFont<24 && info.noIntro && info.last);

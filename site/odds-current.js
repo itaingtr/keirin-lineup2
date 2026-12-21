@@ -71,7 +71,18 @@
           p.rawScore === q.rawScore && p.mark === q.mark && p.absent === q.absent))) return actual;
     if (['snapshot','open'].includes(actual.status) && actual.odds.some(x => x.value !== null)) {
       const score = prediction.score;
-      return Number.isFinite(score) && score >= 0 && score <= 100 ? {...actual, score} : actual;
+      if (actual.confirmed !== true || !prediction.finished ||
+          !Number.isFinite(score) || score < 0 || score > 100) return actual;
+      // The two feeds are cached independently. Never pair a revised price with a stale score.
+      const quotes = new Map(actual.odds.map(x => [x.first + '-' + x.second, x.value]));
+      const compared = new Map();
+      for (const pair of prediction.odds) {
+        const key = pair.first + '-' + pair.second;
+        if (quotes.get(key) !== pair.actual) return actual;
+        if (pair.actual > 0 && pair.value > 0 && pair.ratio) compared.set(key, pair);
+      }
+      if (!compared.size) return actual;
+      return {...actual, score, compared:pageDay < jstDay() ? compared : null};
     }
     if (actual.status === 'closed' || prediction.finished || !(Date.now() < Date.parse(prediction.start_at))) return actual;
     const odds = prediction.odds.slice();
@@ -242,6 +253,15 @@
             const shade = shadeClass(value).trim();
             if (shade) td.classList.add(shade);
             if (value === minimums.get(first)) td.classList.add('exacta-minimum');
+          }
+          const comparison = data.compared?.get(td.dataset.combination);
+          if (comparison) {
+            const direction = value === comparison.value ? 'match' : value > comparison.value ? 'up' : 'down';
+            const ratio = element('small', 'exacta-ratio ' + direction, comparison.ratio);
+            td.title += '／予想 ' + comparison.value.toFixed(1) + '倍／確定÷予想 ' + comparison.ratio;
+            ratio.setAttribute('aria-label', '確定÷予想 ' + comparison.ratio);
+            td.append(ratio);
+            table.classList.add('exacta-compared');
           }
           if (text.length >= 6) td.classList.add('exacta-long');
         }

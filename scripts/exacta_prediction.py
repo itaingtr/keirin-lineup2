@@ -1,6 +1,7 @@
 """Independent exacta forecasts. Only previous race days calibrate new prices."""
 from collections import defaultdict
 from datetime import date, datetime
+from decimal import Decimal, ROUND_HALF_UP
 import json
 from math import exp, log, isfinite
 from pathlib import Path
@@ -8,6 +9,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 from display_json import encode
+from venues import VENUES, identity
 
 JST = ZoneInfo('Asia/Tokyo')
 MODEL = 'exacta-v1'
@@ -77,26 +79,58 @@ def calibration(history):
     return {k: max(-.6, min(.6, .5 * sum(v)/(50 + len(v)))) for k, v in samples.items()}
 
 
+def selected(race, kind):
+    # Older histories have no pointer and used the newest distinct version.
+    index = race.get('selected', {}).get(kind, {}).get('index', -1)
+    return race[kind][index]
+
+
 def record(race, kind, row, batch, now, bias):
     versions = race.setdefault(kind, [])
-    if any(x['input_id'] == row['input_id'] and x['model'] == MODEL for x in versions):
-        return
-    item = dict(row, model=MODEL, feed_commit=batch['feed_commit'], saved_at=batch['saved_at'],
-                recorded_at=now.isoformat())
-    saved = datetime.fromisoformat(item['saved_at'])
+    saved = datetime.fromisoformat(batch['saved_at'])
+    if versions:
+        latest = race.get('selected', {}).get(kind, versions[-1])
+        if saved < datetime.fromisoformat(latest['saved_at']):
+            return
     if kind == 'predict':
         start = datetime.fromisoformat(row['start_at'])
         if (start.astimezone(JST).date().isoformat() != batch['target_date']
-                or now >= start or saved >= start or race.get('final')
-                or versions and saved < datetime.fromisoformat(versions[-1]['saved_at'])):
+                or now >= start or saved >= start or race.get('final')):
             return
-        item.update(odds=forecast(row, bias), bias=bias)
     elif row.get('confirmed') is not True:
         return
-    versions.append(item)
-    versions.sort(key=lambda x: datetime.fromisoformat(x['saved_at']))
+
+    # A correction can restore a previous value (A → B → A). Select the
+    # existing version without duplicating it or recalculating its forecast.
+    index = next((i for i, x in enumerate(versions)
+                  if x['input_id'] == row['input_id'] and x['model'] == MODEL), None)
+    if index is None:
+        item = dict(row, model=MODEL, feed_commit=batch['feed_commit'], saved_at=batch['saved_at'],
+                    recorded_at=now.isoformat())
+        if kind == 'predict':
+            item.update(odds=forecast(row, bias), bias=bias)
+        index = len(versions)
+        versions.append(item)
+    elif versions[index] is selected(race, kind) or saved == datetime.fromisoformat(latest['saved_at']):
+        return
+    race.setdefault('selected', {})[kind] = dict(index=index, saved_at=batch['saved_at'],
+                                                 feed_commit=batch['feed_commit'])
     if race.get('predict') and race.get('final'):
-        race['evaluation'] = evaluate(race['predict'][-1], race['final'][-1])
+        race['evaluation'] = evaluate(selected(race, 'predict'), selected(race, 'final'))
+
+
+def ratio_label(actual, predicted):
+    """Reserve yellow 1.0 for exact matches, even close to rounding boundaries."""
+    if actual == predicted:
+        return '1.0'
+    ratio = Decimal(str(actual)) / Decimal(str(predicted))
+    for precision in ('0.1', '0.01'):
+        rounded = ratio.quantize(Decimal(precision), rounding=ROUND_HALF_UP)
+        if rounded not in (0, 1):
+            return str(rounded)
+    if ratio < 1:
+        return '<0.01' if ratio < Decimal('0.01') else '<1.0'
+    return '>1.0'
 
 
 def publish(day, races):
@@ -104,10 +138,22 @@ def publish(day, races):
     for key, race in races.items():
         if not race.get('predict'):
             continue
-        p = race['predict'][-1]
-        result[key] = {k: p[k] for k in ('groups', 'players', 'start_at', 'recorded_at', 'odds')}
-        result[key]['score'] = (race.get('evaluation') or {}).get('score')
-        result[key]['finished'] = bool(race.get('final'))
+        p = selected(race, 'predict')
+        entry = {k: p[k] for k in ('groups', 'players', 'start_at', 'recorded_at')}
+        try:
+            event = identity('https://keirin.kdreams.jp' + key)
+            entry.update(venue=VENUES[event['code']][0], number=event['race'])
+        except ValueError:
+            # Keep an unrecognized record isolated from named races.
+            entry.update(venue='', number=None)
+        evaluation = race.get('evaluation') or {}
+        actuals = {(x['first'], x['second']): x['actual'] for x in evaluation.get('pairs', [])}
+        entry.update(score=evaluation.get('score'), finished=bool(race.get('final')), odds=[])
+        for pair in p['odds']:
+            actual = actuals.get((pair['first'], pair['second']))
+            entry['odds'].append(dict(pair, actual=actual,
+                                      ratio=ratio_label(actual, pair['value']) if actual else None))
+        result[key] = entry
     return dict(target_date=day, model=MODEL, races=result)
 
 

@@ -7,7 +7,7 @@ from unittest.mock import patch
 import unittest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
-from exacta_prediction import JST, calibration, forecast, record, run
+from exacta_prediction import JST, calibration, forecast, publish, ratio_label, record, run
 
 NOW = datetime(2026, 12, 21, 22, tzinfo=JST)
 BATCH = dict(target_date='2026-12-22', saved_at=NOW.isoformat(), feed_commit='a'*40)
@@ -43,6 +43,36 @@ class ForecastTests(unittest.TestCase):
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_public_comparisons(self):
+        self.assertEqual([ratio_label(x, 1000) for x in (1100, 900, 1000, 1040, 995, 1001)],
+                         ['1.1', '0.9', '1.0', '1.04', '<1.0', '>1.0'])
+        key = '/kawasaki/racedetail/3420261221020003/'
+        race = {}
+        record(race, 'predict', card(), BATCH, NOW, {})
+        first, second = race['predict'][0]['odds'][:2]
+        for uid, factor in [('original', 2), ('corrected', 1)]:
+            final = dict(input_id=uid, confirmed=True,
+                         odds=[dict(first, value=first['value']*factor), dict(second, value=None)])
+            record(race, 'final', final, BATCH, NOW + timedelta(days=1), {})
+            row = publish(BATCH['target_date'], {key: race})['races'][key]
+            self.assertEqual((row['venue'], row['number']), ('川崎', 3))
+            self.assertEqual(row['odds'][0]['ratio'], str(factor) + '.0')
+            self.assertIsNone(row['odds'][1]['ratio'])
+            self.assertNotIn('actual', first)
+
+    def test_reverted_final_and_out_of_order_retry(self):
+        race = {}
+        record(race, 'predict', card(), BATCH, NOW, {})
+        pair = race['predict'][0]['odds'][0]
+        for minute, factor, expected in [(1, 2, 50), (2, 1, 100), (3, 2, 50), (2, 1, 50)]:
+            saved = NOW + timedelta(days=1, minutes=minute)
+            batch = dict(BATCH, saved_at=saved.isoformat(), feed_commit=str(minute))
+            final = dict(input_id=str(factor), confirmed=True, odds=[dict(pair, value=pair['value']*factor)])
+            record(race, 'final', final, batch, saved, {})
+            self.assertEqual(race['evaluation']['score'], expected)
+        self.assertEqual(len(race['final']), 2)
+        self.assertEqual(race['evaluation']['final_id'], '2')
+
     def test_pending(self):
         race = {}
         for flag in [False, True]:

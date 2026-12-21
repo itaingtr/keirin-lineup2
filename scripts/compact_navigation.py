@@ -32,11 +32,12 @@ def _compact_odds(page, site, output):
     return page
 
 
-def _quick_links():
+def _quick_links(day):
     return ''.join('<a class="refresh-button '+kind+'" href="'+BASE+path+'">'+label+'</a>'
                    for kind,path,label in [('home-button','','トップ'),
                                            ('calendar-button','calendar/index.html','日程'),
-                                           ('results-button','daily-results/index.html','全選手成績')])
+                                           ('results-button','daily-results/index.html','全選手成績'),
+                                           ('odds-page-button','odds/index.html?date='+day,'オッズ')])
 
 
 def _day_link(day, offset, available, all_results):
@@ -71,7 +72,7 @@ def apply(page, site, output, day, available, *, all_results=False):
     controls += _day_link(day,-1,available,all_results)+_day_link(day,1,available,all_results)
     controls += '<button type="button" class="refresh-button reload-button" onclick="location.reload()" aria-label="ページを更新">更新</button>'
     nav = '<section class="compact-navigation" aria-label="ページ上部のメニュー"><div class="compact-date-row">'+controls+'</div>'
-    nav += '<nav class="compact-quick-row" aria-label="基本メニュー">'+_quick_links()+'</nav>'
+    nav += '<nav class="compact-quick-row" aria-label="基本メニュー">'+_quick_links(day)+'</nav>'
     nav += '<nav id="venue-nav" class="venue-navigation compact-venues" aria-label="開催競輪場と全結果"></nav></section>'
     page, count = re.subn(r'<header\b[^>]*>[\s\S]*?</header>',
                          '<header class="compact-card-heading"><h1>'+html.escape(title)+'</h1></header>',page,count=1)
@@ -84,7 +85,7 @@ def apply(page, site, output, day, available, *, all_results=False):
     # Remove the superseded prose; search, shared comments and status messages remain available.
     page = re.sub(r'<footer\b[^>]*>[\s\S]*?</footer>','',page,count=1)
     page = re.sub(r'<p class="notice">[\s\S]*?</p>','',page,count=1)
-    footer = '<section class="compact-page-footer" aria-label="ページ下部のメニュー"><nav class="compact-quick-row" aria-label="基本メニュー">'+_quick_links()+'</nav>'
+    footer = '<section class="compact-page-footer" aria-label="ページ下部のメニュー"><nav class="compact-quick-row" aria-label="基本メニュー">'+_quick_links(day)+'</nav>'
     footer += '<nav id="venue-nav-bottom" class="venue-navigation compact-venues" aria-label="開催競輪場と全結果"></nav></section>'
     if page.count('</main>') != 1:
         raise ValueError('Card main container differs')

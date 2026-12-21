@@ -15,6 +15,8 @@ def verification_files(site):
     """Public artifacts which must match the checked export before receipt."""
     current=(site/'index.html').read_text();day=page_date(current)
     files=['index.html','line'+day+'.html',*SHARED,'data/'+day+'/media.json','data/'+day+'/odds-config.json']
+    if (site/'odds/index.html').is_file():
+        files.extend(['odds/index.html','odds/report.css','odds/report.js'])
     if (site/'handoff/index.html').is_file():files.append('handoff/index.html')
     if 'data-history-refinements="20261116"' in current:
         from history_refinements import ASSETS, RESULT_READER
