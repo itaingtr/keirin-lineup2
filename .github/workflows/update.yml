@@ -61,6 +61,13 @@ jobs:
             --mode "$UPDATE_MODE" --date "$UPDATE_DATE" \
             --run-key "run-${{ github.run_id }}-${{ github.run_attempt }}" \
             --work /tmp/lineup2-publication
+      - name: Notify the independent odds prediction worker after feed verification
+        if: github.event_name == 'workflow_dispatch' && inputs.mode != 'frontend'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/prediction_inputs.py --report /tmp/lineup2-publication/report.json
       - name: Verify actual public pages, rider links and paired odds
         if: steps.update.outputs.publish == 'true'
         env:

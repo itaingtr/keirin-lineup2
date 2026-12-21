@@ -1,0 +1,32 @@
+name: Prepare odds prediction inputs
+on:
+  workflow_dispatch:
+    inputs:
+      feed_commit:
+        description: 'Verified odds-diagnostics commit (40 hex characters)'
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Read only the announced snapshot and its parent
+        env:
+          FEED_COMMIT: ${{ inputs.feed_commit }}
+        run: |
+          [[ "$FEED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          git fetch --no-tags --depth=2 origin "$FEED_COMMIT"
+          python3 scripts/prediction_inputs.py --commit "$FEED_COMMIT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prediction-inputs-${{ inputs.feed_commit }}
+          path: prediction-inputs/*.json
+          if-no-files-found: ignore
+          retention-days: 14
+      # 次の担当は predict.json と final.json の処理を別々のステップで追加するにゃ。

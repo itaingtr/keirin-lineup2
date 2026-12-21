@@ -20,6 +20,13 @@
 <div class="links"><a href="../">出走表トップ</a><a href="https://github.com/itaingtr/keirin-lineup2">GitHub</a><a href="https://github.com/itaingtr/keirin-lineup2/blob/main/site/handoff/index.html">このHTMLの原稿</a></div>
 </header>
 <main>
+<section id="odds-prediction">
+<h2>別チャットへの二車単オッズ予想の引き継ぎにゃ</h2>
+<p><a href="https://github.com/itaingtr/keirin-lineup2/blob/main/ODDS_PREDICTION_HANDOFF.md"><strong>引き継ぎ命令書を開くにゃ</strong></a>　<a href="https://github.com/itaingtr/keirin-lineup2/actions/workflows/odds-prediction.yml">専用Actions</a></p>
+<pre>keirin-lineup2のオッズ予想を担当してにゃ。下の命令書に従い、取得通知を計算開始の合図にして、ライン・競走得点・印から二車単を予想してにゃ。確定値は答え合わせに使ってにゃ。
+https://github.com/itaingtr/keirin-lineup2/blob/main/ODDS_PREDICTION_HANDOFF.md</pre>
+<p>取得担当は出走表と楽天の確定オッズを保存し、変更分を専用ワークフローに通知するにゃ。発走前の予想用 <code>predict.json</code> と確定後の評価用 <code>final.json</code> を分けるにゃ。未確定オッズの変化や画面更新だけでは計算を開始しないにゃ。予想ロジック、予想値の継続保存、評価は次の担当の作業にゃ。</p>
+</section>
 <section id="frontend">
 <h2>出走表を先に出すにゃ</h2>
 <p>1レースの不明点で他のレースや開催の掲載を止めないにゃ。毎時00分と23時30分の確認で未取得の部分を取り直すにゃ。</p>
