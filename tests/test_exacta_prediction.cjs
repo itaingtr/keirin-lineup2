@@ -24,6 +24,12 @@ w.fetch = async url => ({ok:true,json:async()=>url.includes('config') ? {endpoin
 const wait = () => new Promise(resolve => setTimeout(resolve,50));
 const find = selector => w.document.querySelector(selector);
 (async()=>{
+  let transition;
+  const timer = w.setTimeout.bind(w);
+  w.setTimeout = (fn, ms) => {
+    if (ms === 7200000) { transition=fn; return 1; }
+    return timer(fn,ms);
+  };
   for (const name of ['odds-overlay','odds-current','odds-comparison']) w.eval(fs.readFileSync('site/'+name+'.js','utf8'));
   await wait();
   assert.equal(find('.exacta-grade').textContent,'予想');
@@ -32,6 +38,13 @@ const find = selector => w.document.querySelector(selector);
   assert.ok(find('.exacta-corner-tools').textContent.startsWith('予想'));
   assert.equal(find('.odds-refresh'),null);
   assert.equal(find('[data-combination="1-2"]').textContent,'12.0');
+  w.Date.now = () => Date.parse('2026-12-21T08:00:00+09:00');
+  const originalFetch = w.fetch;
+  w.fetch = async () => { throw new Error('offline'); };
+  await transition();
+  await wait();
+  assert.equal(find('.rider-odds,.exacta-matrix,.exacta-grade'),null);
+  w.fetch = originalFetch;
   feed.results.push({ok:true,snapshot:{race_key:key,bet_type:'exacta',status:'snapshot',
     observed_at:'2026-12-21T05:59:00+09:00',odds:prices(5)}});
   await w.keirinExacta.loadSavedFeed(null,true);
@@ -61,4 +74,10 @@ const find = selector => w.document.querySelector(selector);
   await wait();
   assert.equal(find('.exacta-grade'),null);
   assert.equal(find('.exacta-ratio'),null);
+  feed.results[0].snapshot = {provider:'kdreams',parser_version:2,race_key:key,bet_type:'exacta',
+    status:'closed',cancelled:true,rider_numbers:[1,2,3],observed_at:'2026-12-21T09:00:00+09:00'};
+  await w.keirinExacta.loadSavedFeed(null,true);
+  await wait();
+  assert.equal(find('.rider-odds,.exacta-matrix'),null);
+  assert.equal(find('.exacta-cancelled').textContent,'開催中止');
 })().finally(()=>w.close());

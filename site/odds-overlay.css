@@ -60,3 +60,4 @@ body[data-race-card-layout="20261212"] .table-wrap .exacta-corner-tools{left:50%
 .table-wrap .lineup.lineup-odds-visible.exacta-compared .contest-pair::after{margin-top:16px}
 
 .exacta-ratio.neutral{color:#000;background:transparent}
+.table-wrap .exacta-cancelled{display:block;color:#a21d30;font-size:12px;text-align:center;margin:3px 0}

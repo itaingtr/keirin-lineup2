@@ -66,6 +66,9 @@ def validate_quote(snapshot, race):
             and snapshot['race_key'] == urlsplit(race['source']).path
             and snapshot['rider_numbers'] == numbers, 'Wrong exacta race identity')
     require(snapshot['status'] in ('snapshot', 'unavailable', 'closed'), 'Invalid quote status')
+    if snapshot.get('cancelled') is True:
+        require(snapshot['status'] == 'closed' and 'observed_at' in snapshot
+                and 'odds' not in snapshot, 'Invalid cancellation')
     if 'observed_at' in snapshot:
         _time(snapshot['observed_at'])
     if snapshot['status'] == 'snapshot':
@@ -122,6 +125,11 @@ def refresh(races, previous=None, *, collector=None, pause=1):
     for race in races:
         key = urlsplit(race['source']).path
         prior = valid_saved(old.get(key), race)
+        if not prior and old.get(key, {}).get('cancelled') is True:
+            try:
+                prior = validate_quote(old[key], race)
+            except (ValueError, KeyError, TypeError):
+                pass
         if pause:
             time.sleep(pause)
         try:
@@ -139,7 +147,9 @@ def refresh(races, previous=None, *, collector=None, pause=1):
                     results.append({'ok': True, 'snapshot': snapshot})
             else:
                 stats['unavailable'] += 1
-                if prior:
+                if snapshot.get('cancelled') and (not prior or _time(snapshot['observed_at']) >= _time(prior['observed_at'])):
+                    results.append({'ok': True, 'snapshot': snapshot})
+                elif prior:
                     results.append({'ok': True, 'snapshot': prior, 'last_check_status': snapshot['status']})
                     stats['retained'] += 1
                 else:
@@ -152,8 +162,9 @@ def refresh(races, previous=None, *, collector=None, pause=1):
                 stats['retained'] += 1
             else:
                 results.append({'ok': False, 'race_key': key, 'source_url': quote_url(race), 'error': message})
+        failure = results[-1].get('last_check_error') or results[-1].get('error')
         print('K Dreams exacta', race['venue'], race['race'], 'R',
-              results[-1].get('snapshot', {}).get('status', 'failed'), flush=True)
+              'read failed: ' + failure if failure else results[-1]['snapshot']['status'], flush=True)
     return {'schema_version': 1, 'provider': PROVIDER,
             'checked_at': datetime.now(timezone.utc).isoformat(), 'results': results}, stats
 

@@ -326,6 +326,21 @@ class KdreamsProviderTests(unittest.TestCase):
         quote=parse_exacta(Document(missing).root,ODDS,STAMP)
         self.assertEqual(quote['status'],'unavailable');self.assertTrue(all(q['value'] is None for q in quote['odds']))
 
+    def test_explicit_cancellation_requires_result_and_verified_card(self):
+        race = parse_card(Document(card()).root, URL, MEETING)
+        result = '<div id="JS_CONTENTS_RESULT"><p class="yosou-odds-result_error">中止になりました。</p></div>'
+        def read(url):
+            return Document(card() + result).root, STAMP
+        quote = collect_quote(race, read)
+        self.assertTrue(quote['cancelled'])
+        self.assertEqual(quote['status'], 'closed')
+        self.assertNotIn('odds', quote)
+        with self.assertRaises(ValueError):
+            collect_quote(race, lambda url: (Document(card() + result.replace('中止になりました。', 'オッズ情報がありません。')).root, STAMP))
+        race['players'][0]['name'] = '別人'
+        with self.assertRaises(ValueError):
+            collect_quote(race, read)
+
     def test_collect_quote_verifies_names_periods_ids_before_accepting_matrix(self):
         race=parse_card(Document(card()).root,URL,MEETING)
         def read(url):return Document(card()+matrix()).root,STAMP

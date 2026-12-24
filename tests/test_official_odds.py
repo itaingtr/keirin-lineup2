@@ -29,6 +29,16 @@ def quote():
 
 
 class OfficialOddsTests(unittest.TestCase):
+    def test_cancel_invalidates_prices_and_survives_read_failure(self):
+        previous = {'provider': 'kdreams', 'results': [{'ok': True, 'snapshot': quote()}]}
+        closed = dict(quote(), status='closed', cancelled=True)
+        del closed['odds']
+        feed, stats = refresh([race()], previous, collector=lambda _: closed, pause=0)
+        self.assertEqual(stats['observations'], 1)
+        self.assertEqual(feed['results'][0]['snapshot'], closed)
+        feed, _ = refresh([race()], feed, collector=lambda _: {}, pause=0)
+        self.assertEqual(feed['results'][0]['snapshot'], closed)
+
     def test_confirmed_replaces_early_prices_and_never_reverts_to_provisional(self):
         provisional = quote()
         confirmed = {**quote(), 'confirmed': True, 'observed_at': '2026-10-18T02:00:00+00:00'}

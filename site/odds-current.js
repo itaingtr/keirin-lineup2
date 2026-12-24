@@ -37,7 +37,12 @@
   function validate(data, raceKey, numbers) {
     if (data.race_key !== raceKey || data.bet_type !== 'exacta') throw new Error('race');
     if (!data || !['open', 'snapshot', 'closed', 'unavailable'].includes(data.status)) throw new Error('status');
-    if (!['open', 'snapshot'].includes(data.status)) return data;
+    if (data.status === 'closed' && data.cancelled === true) {
+      if (data.provider !== 'kdreams' || data.parser_version !== 2 ||
+          data.rider_numbers?.join() !== numbers.join() ||
+          !(Date.parse(data.observed_at) <= Date.now() + 60000)) throw new Error('cancellation');
+    }
+    if (!['open','snapshot'].includes(data.status)) return data;
     const observed = Date.parse(data.observed_at);
     if (!Number.isFinite(observed) || !/(?:Z|[+-]\d\d:\d\d)$/.test(data.observed_at) || observed > Date.now() + 60000) throw new Error('time');
     if (!Array.isArray(data.odds) || data.odds.length !== numbers.length * (numbers.length - 1)) throw new Error('incomplete');
@@ -61,7 +66,7 @@
   function readSnapshot(payload, raceKey, numbers) {
     const actual = officialSnapshot(payload, raceKey, numbers);
     // Forecasts only fill the gap before the first official price.
-    if (!activeDay() || actual.status === 'closed' || actual.confirmed === true ||
+    if (!activeDay() || Date.now() >= morning || actual.status === 'closed' || actual.confirmed === true ||
         actual.odds?.some(x => x.value !== null)) return actual;
     const prediction = payload?.forecasts?.[raceKey];
     if (!Array.isArray(prediction?.players) || !Array.isArray(prediction.odds) || typeof races === 'undefined') return actual;
@@ -81,6 +86,8 @@
       observed_at:prediction.recorded_at, odds}, raceKey, numbers);
   }
   const forecastDay = pageDay?.replace(/^(....)(..)(..)$/, '$1-$2-$3');
+  const morning = Date.parse(forecastDay + 'T08:00:00+09:00');
+  const cancelled = data => data?.status === 'closed' && data.cancelled === true;
   async function forecasts(signal) {
     const response = await fetch('https://raw.githubusercontent.com/itaingtr/keirin-lineup2/exacta-predictions/' +
       forecastDay + '.json?t=' + Date.now(), {cache:'no-store', signal});
@@ -98,9 +105,10 @@
       const key = new URL(race.source).pathname, numbers = race.players.map(player => player.no).sort((a,b) => a-b);
       let prior;
       try { prior = officialSnapshot(savedPayload, key, numbers); } catch (error) { continue; }
-      if (!['open','snapshot'].includes(prior.status)) continue;
+      if (!cancelled(prior) && !['open','snapshot'].includes(prior.status)) continue;
       let candidate;
       try { candidate = officialSnapshot(payload, key, numbers); } catch (error) { /* Retain the validated record. */ }
+      if (cancelled(candidate) && Date.parse(candidate.observed_at) >= Date.parse(prior.observed_at)) continue;
       if (!candidate || !['open','snapshot'].includes(candidate.status)
           || (prior.confirmed === true && candidate.confirmed !== true)
           || Date.parse(candidate.observed_at) < Date.parse(prior.observed_at)) {
@@ -108,6 +116,10 @@
       }
     }
     return {...payload, results:[...merged.values()]};
+  }
+  function renderFeed(payload) {
+    root.dispatchEvent(new CustomEvent('keirin-exacta-feed', {detail:payload}));
+    for (const row of root.children) openPanels.get(row)?.(payload);
   }
   async function loadSavedFeed(signal, force = false) {
     if (autoOdds && savedRequest) return savedRequest;
@@ -118,7 +130,7 @@
       if (!url) return null;
       if (autoOdds) url.searchParams.set('_refresh', String(Date.now()));
       lastFeedAttempt = Date.now();
-      const enabled = autoOdds && activeDay() && compactDate >= '20261221' && document.body.dataset.raceCardLayout === '20261212';
+      const enabled = autoOdds && activeDay() && Date.now() < morning && compactDate >= '20261221' && document.body.dataset.raceCardLayout === '20261212';
       // A slow or absent forecast branch must not block the official feed.
       const pending = enabled ? forecasts(AbortSignal.timeout ? AbortSignal.timeout(3000) : signal)
         .catch(() => savedPayload?.forecasts) : null;
@@ -135,8 +147,7 @@
       if (enabled) payload.forecasts = await pending;
       if (autoOdds) {
         savedPayload = payload;
-        root.dispatchEvent(new CustomEvent('keirin-exacta-feed', {detail:payload}));
-        for (const row of root.children) openPanels.get(row)?.(payload);
+        renderFeed(payload);
       }
       return payload;
     })();
@@ -286,6 +297,10 @@
       const info = raceInfo(row);
       if (!info) return null;
       const data = readSnapshot(payload, info.raceKey, info.numbers);
+      const notice = info.lineup.querySelector('.exacta-cancelled');
+      if (cancelled(data) && !notice) {
+        info.lineup.prepend(element('strong', 'exacta-cancelled', '開催中止'));
+      } else if (!cancelled(data)) notice?.remove();
       if (!['open','snapshot'].includes(data.status) || !data.odds.some(item => item.value !== null)) return null;
       return matrix(data, info.numbers, info.names, info.scores);
     }
@@ -319,9 +334,11 @@
     let confirmedAt = 0;
     function display(payload) {
       const data = readSnapshot(payload, raceKey, numbers);
+      if (cancelled(data)) confirmedAt = 0;
       if (autoOdds && confirmedAt && (!['open','snapshot'].includes(data.status) || Date.parse(data.observed_at) < confirmedAt)) return;
       content.replaceChildren();
-      if (data.status === 'closed') status.textContent = 'このレースのオッズ発売は終了しているにゃ。';
+      if (cancelled(data)) status.textContent = status.title = '開催中止のため投票オッズはありません。';
+      else if (data.status === 'closed') status.textContent = 'このレースのオッズ発売は終了しているにゃ。';
       else if (data.status === 'unavailable') status.textContent = 'このレースのオッズはまだ取得できないにゃ。';
       else {
         const formatted = new Intl.DateTimeFormat('ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Tokyo'}).format(new Date(data.observed_at));
@@ -390,7 +407,16 @@
   attachAll();
   new MutationObserver(attachAll).observe(root, {childList: true});
   if (autoOdds) {
+    // Expire the forecast even if the 08:00 JST feed request fails or a tab slept.
+    const expireForecast = () => {
+      if (Date.now() >= morning && savedPayload?.forecasts) {
+        delete savedPayload.forecasts;
+        renderFeed(savedPayload);
+        lastFeedAttempt = 0;
+      }
+    };
     async function refreshSaved() {
+      expireForecast();
       if (document.visibilityState === 'hidden' || !activeDay() || Date.now() - lastFeedAttempt < 60000) return;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 15000);
@@ -398,6 +424,19 @@
       catch (error) { /* A failed poll leaves every verified price in place. */ }
       finally { clearTimeout(timeout); }
     }
+    // The collector starts at 08:00 and may need a few minutes to publish.
+    // Retry the shared saved feed, never the provider, during this transition.
+    async function checkMorning() {
+      await refreshSaved();
+      if (Date.now() < morning + 15 * 60000 && !(Date.parse(savedPayload?.checked_at) >= morning)) {
+        setTimeout(checkMorning, 61000);
+      }
+    }
+    const wait = morning - Date.now();
+    if (autoOdds && compactDate && wait > -15 * 60000 && wait <= 24 * 3600000) {
+      setTimeout(checkMorning, Math.max(0, wait));
+    }
+    window.addEventListener('pageshow', event => { if (event.persisted) refreshSaved(); });
     setInterval(refreshSaved, 15 * 60 * 1000);
     document.addEventListener('visibilitychange', refreshSaved);
   }

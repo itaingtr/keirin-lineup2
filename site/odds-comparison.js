@@ -140,7 +140,7 @@
       try {
         const normal = window.keirinExacta.matrixForRow(initialPayload, row);
         if (normal) showSummary(row, normal);
-        else if (row.querySelector('.rider-odds[data-forecast]')) clearSummary(row);
+        else if (row.querySelector('.exacta-cancelled,.rider-odds[data-forecast]')) clearSummary(row);
       } catch (error) {
         // Missing or invalid saved quotes leave the original lineup untouched.
       }

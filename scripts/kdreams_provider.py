@@ -438,6 +438,14 @@ def collect_quote(race, read=fetch):
         require(p['name'] == saved['name'] and str(p['period']) == str(saved['period']), 'K Dreams quote rider differs from card')
         identifier = saved.get('player_id') or saved.get('playerId')
         require(not identifier or not p.get('player_id') or p['player_id'] == identifier, 'K Dreams quote rider ID differs from card')
+    # A cancelled event has no matrix. Require the source's explicit race result
+    # after verifying date, race number, and all rider identities above.
+    if any(compact(n.text()) == '中止になりました。'
+           for section in doc.find_all() if section.attrs.get('id') == 'JS_CONTENTS_RESULT'
+           for n in section.find_all('p') if 'yosou-odds-result_error' in classes(n)):
+        return dict(provider=PROVIDER, race_key=urlsplit(odds_url).path, bet_type='exacta',
+                    parser_version=2, source_url=odds_url, observed_at=observed,
+                    rider_numbers=sorted(expected), status='closed', cancelled=True)
     quote = parse_exacta(doc, odds_url, observed, withdrawn={p['no'] for p in actual if p['absent']})
     require(quote['rider_numbers'] == sorted(expected), 'K Dreams quote matrix cars differ from card')
     return quote
