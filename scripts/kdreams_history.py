@@ -37,11 +37,12 @@ def enrich_start_flags(dataset,read=fetch):
     require(dataset.get('provider')=='kdreams','Result flags require a fresh K Dreams card')
     result=deepcopy(dataset);cache={}
     for race in result['races']:
-        ident=identity(race['source']);slug=urlsplit(race['source']).path.split('/')[1]
+        source = race['source']
+        prefix, delay = source[:-7], source[-5:-3]
         for player in race['players']:
             for history in player.get('meeting_results',[]):
                 day,number=history['meeting_day'],history['race_number']
-                url=f'https://keirin.kdreams.jp/{slug}/racedetail/{ident["code"]}{ident["start"]}{day:02}{number:04}/?pageType=showResult'
+                url=f'{prefix}{day:02}{delay}{number:02}/?pageType=showResult'
                 if url not in cache:
                     try:
                         doc,observed=_doc_read(url,read)

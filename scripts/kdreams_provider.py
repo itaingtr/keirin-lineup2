@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from source_http import compact_text as compact, Document, Node, cells
-from venues import VENUES
+from venues import VENUES, kdreams_coordinates
 
 PROVIDER = 'kdreams'
 HOSTS = {'keirin.kdreams.jp', 'my.keirin.kdreams.jp'}
@@ -68,10 +68,10 @@ def race_identity(url):
     check_url(url)
     match = RACE_PATH.fullmatch(urlsplit(url).path)
     require(match is not None, 'Expected a K Dreams race URL')
-    slug, code, start, day, number = match.groups()
-    require(code in VENUES and KDREAMS_SLUGS[code] == slug and 1 <= int(day) <= 6 and 1 <= int(number) <= 12, 'K Dreams race identity differs')
-    actual = datetime.strptime(start, '%Y%m%d').date() + timedelta(days=int(day)-1)
-    return {'provider': PROVIDER, 'code': code, 'start': start, 'date': actual.strftime('%Y%m%d'), 'race': int(number), 'day': int(day), 'slug': slug}
+    slug, code, start, day, suffix = match.groups()
+    require(code in VENUES and KDREAMS_SLUGS[code] == slug, 'K Dreams race identity differs')
+    first, actual, number = kdreams_coordinates(start, day, suffix)
+    return {'provider': PROVIDER, 'code': code, 'start': first, 'date': actual, 'race': number, 'day': int(day), 'slug': slug}
 
 
 def canonical_source(url):
@@ -117,42 +117,45 @@ class MissingCardTable(ValueError):
     pass
 
 
+def _calendar_link(base, anchor, target):
+    try:
+        candidate = urljoin(base, anchor.attrs.get('href', ''))
+        parsed = urlsplit(candidate)
+        if parsed.hostname not in HOSTS or not RACE_PATH.fullmatch(parsed.path):
+            return None
+        source = canonical_source(candidate)
+        if race_identity(source)['date'] == target.strftime('%Y%m%d'):
+            return source
+    except ValueError as error:
+        print('CALENDAR LINK PENDING', str(error)[:100], flush=True)
+    return None
+
+
 def parse_schedule(doc, base, target):
     target = date.fromisoformat(target) if isinstance(target, str) else target
     containers = [n for n in doc.find_all('div') if 'raceinfo_table' in classes(n)]
     if len(containers) != 1:
         title = next((n.text().strip() for n in doc.find_all('title')), '')
-        candidates = [t for t in doc.find_all('table') if any(
-            RACE_PATH.fullmatch(urlsplit(urljoin(base,a.attrs.get('href',''))).path)
-            for a in t.find_all('a'))]
-        # Multiple calendars must be disambiguated using the requested race
-        # date, never by taking the first table or relabelling another day.
-        candidates = [t for t in candidates if any(
-            RACE_PATH.fullmatch(urlsplit(urljoin(base,a.attrs.get('href',''))).path)
-            and race_identity(canonical_source(urljoin(base,a.attrs.get('href',''))))['date']==target.strftime('%Y%m%d')
-            for a in t.find_all('a'))]
+        candidates = [t for t in doc.find_all('table')
+                      if any(_calendar_link(base, a, target) for a in t.find_all('a'))]
         require(len(candidates)==1,
                 f'Requested-day K Dreams calendar unavailable: containers={len(containers)}, matching_tables={len(candidates)}, title={title[:160]}')
         containers=candidates
     meetings = []
     for row in containers[0].find_all('tr'):
-        links = []
-        for anchor in row.find_all('a'):
-            candidate = urljoin(base, anchor.attrs.get('href', ''))
-            if urlsplit(candidate).hostname not in HOSTS or RACE_PATH.fullmatch(urlsplit(candidate).path) is None:
-                continue
-            source = canonical_source(candidate)
-            require(race_identity(source)['date'] == target.strftime('%Y%m%d'), 'Calendar race date differs')
-            links.append(source)
+        links = [url for a in row.find_all('a') if (url := _calendar_link(base, a, target))]
         if not links:
             continue
         codes = {race_identity(url)['code'] for url in links}
-        require(len(codes) == 1, 'Mixed venues in calendar row')
+        if len(codes) != 1:
+            print('CALENDAR ROW PENDING: mixed venues', flush=True)
+            continue
         grades = {int(token[2:]) for node in row.find_all() for token in classes(node) if re.fullmatch(r'gr[1-6]', token)}
-        require(len(grades) == 1, 'Missing or ambiguous calendar grade')
         code = codes.pop()
         values = cells(row)
-        require(bool(values) and compact(values[0].text()).removesuffix('競輪') == VENUES[code][0], 'Calendar venue name differs')
+        if len(grades) != 1 or not values or compact(values[0].text()).removesuffix('競輪') != VENUES[code][0]:
+            print('CALENDAR ROW PENDING: grade or venue', code, flush=True)
+            continue
         meetings.append({'venue': VENUES[code][0], 'grade_code': grades.pop(),
                          'night': any('s2' in classes(n) or 's3' in classes(n) for n in row.find_all()),
                          'urls': list(dict.fromkeys(links))})

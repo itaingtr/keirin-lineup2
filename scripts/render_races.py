@@ -127,7 +127,7 @@ def validate(dataset):
                            'averageScore': sum(p['rawScore'] for p in players) / len(players),
                            'venueCode': venue_code, 'venueSlug': source.split('/')[3] if source_id['provider']=='kdreams' else VENUES[venue_code][1],
                            'meetingStart': start, 'meetingDay': int(day),
-                           'commentKey': '/' + VENUES[venue_code][1] + '/racedetail/' + venue_code + start + day.zfill(2) + race_no.zfill(4) + '/'})
+                           'commentKey': urlsplit(source).path if source_id['provider']=='kdreams' else '/' + VENUES[venue_code][1] + '/racedetail/' + venue_code + start + day.zfill(2) + race_no.zfill(4) + '/'})
     return target, order_races(normalized, grades), grades
 
 

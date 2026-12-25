@@ -21,6 +21,16 @@ VENUES = {
 }
 
 
+def kdreams_coordinates(start, day, suffix):
+    """After a postponement the final four digits are delay days + two-digit R."""
+    delay, race = int(suffix[:2]), int(suffix[2:])
+    if not (1 <= int(day) <= 6 and 0 <= delay <= 6 and 1 <= race <= 12):
+        raise ValueError('Invalid K Dreams race coordinates')
+    first = date.fromisoformat(start[:4]+'-'+start[4:6]+'-'+start[6:]) + timedelta(days=delay)
+    actual = first + timedelta(days=int(day)-1)
+    return first.strftime('%Y%m%d'), actual.strftime('%Y%m%d'), race
+
+
 def identity(url):
     """Validate a provider URL; never relabel another provider's saved data."""
     parsed = urlsplit(url)
@@ -50,9 +60,7 @@ def identity(url):
         slug,code,start,meeting_day,number=match.groups()
         if code not in VENUES or slug not in {VENUES[code][1],*({'iwakitaira'} if code=='13' else set())}:
             raise ValueError('K Dreams venue slug does not match source code')
-        if not 1<=int(meeting_day)<=6:raise ValueError('Invalid K Dreams meeting day')
-        first=date.fromisoformat(f'{start[:4]}-{start[4:6]}-{start[6:]}')
-        day=(first+timedelta(days=int(meeting_day)-1)).strftime('%Y%m%d')
+        start, day, number = kdreams_coordinates(start, meeting_day, number)
         provider='kdreams'
     else:
         raise ValueError('Unknown public race provider')

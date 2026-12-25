@@ -245,6 +245,25 @@ class KdreamsProviderTests(unittest.TestCase):
         parsed=parse_card(Document(card().replace('選手1</a>高知','選手1</a>鳥取')).root,URL,MEETING)
         self.assertEqual(parsed['players'][0]['name'],'選手1')
 
+    def test_postponed_opening_keeps_original_rakuten_links_and_actual_date(self):
+        from venues import identity
+        from render_races import validate
+        for slug,code,venue in [('toride','23','取手'), ('hiratsuka','35','平塚')]:
+            url=f'https://keirin.kdreams.jp/{slug}/racedetail/{code}20261225010112/'
+            for reader in (identity,race_identity):
+                item=reader(url)
+                self.assertEqual((item['start'],item['date'],item['race']),('20261226','20261226',12))
+            markup=card().replace(URL,url).replace('10月18日','12月26日').replace('6R','12R')
+            race=parse_card(Document(markup).root,url,{**MEETING,'venue':venue})
+            _, rows, _ = validate({'schema_version':1,'target_date':'2026-12-26','expected_races':1,'races':[race]})
+            self.assertEqual(rows[0]['meetingDay'],1)
+            self.assertEqual('https://keirin.kdreams.jp'+rows[0]['commentKey'],url)
+            self.assertEqual(identity(url.replace('010112/','020112/'))['date'],'20261227')
+
+    def test_invalid_calendar_link_does_not_block_remaining_races(self):
+        markup = calendar().replace('<a href=', '<a href="'+URL.replace('0006/','9999/')+'">?</a><a href=')
+        self.assertEqual(parse_schedule(Document(markup).root,URL,'2026-10-18')[0]['urls'],[URL])
+
     def test_calendar_tracking_query_is_removed_before_reading(self):
         schedule=parse_schedule(Document(calendar().replace(URL,URL+'?l-id=calendar_link')).root,'https://keirin.kdreams.jp/racecard/2026/10/18/','2026-10-18')
         self.assertEqual(schedule[0]['urls'],[URL])
