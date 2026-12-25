@@ -280,6 +280,22 @@ class OfficialClient:
         return output
 
 
+def saved_riders():
+    """Use only unique name and period pairs from the checked registration index."""
+    from pathlib import Path
+    from rider_history import read_index
+    known = {}
+    try:
+        for identifier, row in read_index(Path(__file__).resolve().parents[1] / 'site')['players'].items():
+            if identifier != row['player_id'] or not re.fullmatch(r'\d{6}', identifier):
+                continue
+            key = compact(row['name']), int(row['period'])
+            known[key] = None if key in known else identifier
+    except (OSError, ValueError, TypeError, KeyError):
+        return {}
+    return known
+
+
 def enrich_cards(dataset, client=None, *, include_history=True):
     """Verify the complete current card and attach only earlier meeting results."""
     require(dataset.get('provider') == 'kdreams', 'Official enrichment needs a fresh K Dreams card')
@@ -290,6 +306,7 @@ def enrich_cards(dataset, client=None, *, include_history=True):
         require(ident['date'] == result['target_date'].replace('-', ''), 'Official target date differs')
         meetings.setdefault((ident['code'], ident['start'], ident['date']), []).append(race)
     assigned, verified = set(), []
+    known = None
     for (code, start, target), races in meetings.items():
         try:
             cards, observed = client.cards(code, target)
@@ -300,6 +317,23 @@ def enrich_cards(dataset, client=None, *, include_history=True):
         for race in races:
             matched = {}
             try:
+                if not cards and 'pending_races' in result:
+                    # No current program. Keep the source card, without claiming an
+                    # official entry receipt or attaching another rider's history.
+                    if known is None:
+                        known = saved_riders()
+                    for player in race['players']:
+                        key = compact(player['name']), int(player['period'])
+                        identifier = player.get('player_id') or known.get(key)
+                        require(identifier and identifier not in assigned and identifier not in matched,
+                                'No unique rider registration')
+                        player['player_id'] = identifier
+                        matched[identifier] = player
+                    print('K DREAMS CARD RETAINED', race['source'], flush=True)
+                    assigned.update(matched)
+                    current.update(matched)
+                    verified.append(race)
+                    continue
                 require(race['race'] in cards, 'Official current race is missing')
                 entries = cards[race['race']]['players']
                 require(set(entries) == {p['no'] for p in race['players']}, 'Official current cars differ from K Dreams')

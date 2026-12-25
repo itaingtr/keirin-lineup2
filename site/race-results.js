@@ -26,11 +26,11 @@
   }
   function validate(payload,race) {
     const source = new URL(race.source);
-    const m = /^\/[a-z]+\/racedetail\/(\d{2})(\d{8})(\d{2})(\d{4})\/$/.exec(source.pathname);
+    const m = /^\/[a-z]+\/racedetail\/(\d{2})(\d{8})(\d{2})(0[0-6])(\d{2})\/$/.exec(source.pathname);
     require(m,'result source identity');
     const date = new Date(m[2].slice(0,4)+'-'+m[2].slice(4,6)+'-'+m[2].slice(6)+'T00:00:00Z');
-    date.setUTCDate(date.getUTCDate()+Number(m[3])-1);
-    const day = date.toISOString().slice(0,10), id = String(+m[4]).padStart(2,'0')+m[1]+day.replaceAll('-','');
+    date.setUTCDate(date.getUTCDate()+Number(m[3])+Number(m[4])-1);
+    const day = date.toISOString().slice(0,10), id = String(+m[5]).padStart(2,'0')+m[1]+day.replaceAll('-','');
     require(payload?.schema_version === 1 && payload.source_url === 'https://keirin.kdreams.jp'+source.pathname
       && payload.race_id === id && payload.race_date === day && payload.race_number === race.race,'result race differs');
     require(typeof payload.observed_at === 'string' && Number.isFinite(Date.parse(payload.observed_at))

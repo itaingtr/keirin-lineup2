@@ -6,12 +6,12 @@
   let active = 0, settings;
   const require = (ok, message) => { if (!ok) throw new Error(message); };
   function identity(source) {
-    const url = new URL(source), match = /^\/[a-z]+\/racedetail\/(\d{2})(\d{8})(\d{2})(\d{4})\/$/.exec(url.pathname);
+    const url = new URL(source), match = /^\/[a-z]+\/racedetail\/(\d{2})(\d{8})(\d{2})(0[0-6])(\d{2})\/$/.exec(url.pathname);
     require(url.origin === 'https://keirin.kdreams.jp' && !url.username && !url.password && !url.search && !url.hash && match, 'Result source differs');
-    const day = Number(match[3]), race = Number(match[4]);
+    const day = Number(match[3]), race = Number(match[5]);
     require(day >= 1 && day <= 6 && race >= 1 && race <= 12, 'Result coordinates differ');
     const date = new Date(match[2].slice(0,4)+'-'+match[2].slice(4,6)+'-'+match[2].slice(6)+'T00:00:00Z');
-    date.setUTCDate(date.getUTCDate()+day-1);
+    date.setUTCDate(date.getUTCDate()+day+Number(match[4])-1);
     const actual = date.toISOString().slice(0,10);
     return {date:actual, race, id:String(race).padStart(2,'0')+match[1]+actual.replaceAll('-','')};
   }

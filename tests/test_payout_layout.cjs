@@ -22,8 +22,8 @@ const payouts={exacta:[{combination:'9-2',yen:1650,popularity:1}],trifecta:[{com
     if(url.pathname==='/functions/v1/race-results'){
      const source=url.searchParams.get('source'),race=races.find(r=>r.source===source);
      if(!race)return route.fulfill({status:404,body:''});
-     const match=/\/(\d{2})(\d{8})(\d{2})(\d{4})\/$/.exec(new URL(source).pathname),date=new Date(match[2].slice(0,4)+'-'+match[2].slice(4,6)+'-'+match[2].slice(6)+'T00:00:00Z');
-     date.setUTCDate(date.getUTCDate()+Number(match[3])-1);const actual=date.toISOString().slice(0,10);
+     const match=/\/(\d{2})(\d{8})(\d{2})(0[0-6])(\d{2})\/$/.exec(new URL(source).pathname),date=new Date(match[2].slice(0,4)+'-'+match[2].slice(4,6)+'-'+match[2].slice(6)+'T00:00:00Z');
+     date.setUTCDate(date.getUTCDate()+Number(match[3])+Number(match[4])-1);const actual=date.toISOString().slice(0,10);
      return route.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({schema_version:1,source_url:source,race_id:String(race.race).padStart(2,'0')+match[1]+actual.replaceAll('-',''),race_date:actual,race_number:race.race,observed_at:new Date().toISOString(),state:'results',rows:race.players.map((p,i)=>({no:p.no,name:p.name,rank:String(i+1),time:'11.5',reason:'検証用',margin:'',finish:'',shb:''})),payouts})});
     }
     if(request.url().startsWith(prefix)){

@@ -83,10 +83,10 @@
       require(url.searchParams.get('KCD') === code && url.searchParams.get('KBI') === day && Number(url.searchParams.get('RNO')) === result.race_number, 'history result identity');
       return {url: url.href, video: false};
     }
-    const match = /^\/[a-z]+\/racedetail\/(\d{2})(\d{8})(\d{2})(\d{4})\/$/.exec(url.pathname);
+    const match = /^\/[a-z]+\/racedetail\/(\d{2})(\d{8})(\d{2})(0[0-6])(\d{2})\/$/.exec(url.pathname);
     if (['keirin.kdreams.jp', 'my.keirin.kdreams.jp'].includes(url.hostname) && match) {
-      const start = match[2], date = new Date(Date.UTC(+start.slice(0, 4), +start.slice(4, 6) - 1, +start.slice(6, 8) + Number(match[3]) - 1));
-      require(match[1] === code && date.toISOString().slice(0, 10) === result.race_date && Number(match[4]) === result.race_number && url.searchParams.get('pageType') === 'showResult', 'history result identity');
+      const start = match[2], date = new Date(Date.UTC(+start.slice(0, 4), +start.slice(4, 6) - 1, +start.slice(6, 8) + Number(match[3]) + Number(match[4]) - 1));
+      require(match[1] === code && date.toISOString().slice(0, 10) === result.race_date && Number(match[5]) === result.race_number && url.searchParams.get('pageType') === 'showResult', 'history result identity');
       return {url: url.href, video: false};
     }
     throw new Error('history link host');

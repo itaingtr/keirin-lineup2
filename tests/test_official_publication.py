@@ -23,6 +23,23 @@ def dataset():
 
 
 class OfficialPublicationTests(unittest.TestCase):
+    def test_program_outage_keeps_rakuten_card_and_uses_saved_registrations(self):
+        from keirin_jp_provider import enrich_cards
+        original = dataset()
+        original['pending_races'] = {}
+        player = original['races'][0]['players'][0]
+        identifier = player.pop('player_id')
+        class Offline:
+            receipts = []
+            def cards(self, code, day):
+                raise ValueError('Program unavailable')
+        with patch('keirin_jp_provider.saved_riders', return_value={(player['name'], player['period']): identifier}):
+            data = enrich_cards(original, Offline(), include_history=False)
+        payload, races = build_card(data, STAMP)
+        self.assertEqual(races[0]['players'][0]['playerId'], identifier)
+        self.assertNotIn('identitySource', races[0]['players'][0])
+        self.assertEqual(payload['pending_races'], {})
+
     def test_pending_links_survive_race_identity_failure_and_change_the_export(self):
         from keirin_jp_provider import enrich_cards
         original = dataset()

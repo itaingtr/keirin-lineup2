@@ -77,9 +77,9 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
      const group=previous.get(source),current=races.find(r=>r.source===source);
      assert.ok(group||current,'Only checked card or literal historical result URLs may be read');
      await new Promise(resolve=>setTimeout(resolve,5));
-     const match=current&&/\/(\d{2})(\d{8})(\d{2})(\d{4})\/$/.exec(new URL(source).pathname);
+     const match=current&&/\/(\d{2})(\d{8})(\d{2})(0[0-6])(\d{2})\/$/.exec(new URL(source).pathname);
      const date=match&&new Date(match[2].slice(0,4)+'-'+match[2].slice(4,6)+'-'+match[2].slice(6)+'T00:00:00Z');
-     if(date)date.setUTCDate(date.getUTCDate()+Number(match[3])-1);
+     if(date)date.setUTCDate(date.getUTCDate()+Number(match[3])+Number(match[4])-1);
      const day=date?.toISOString().slice(0,10);
      const payload={schema_version:1,source_url:source,race_id:group?group.item.race_id:String(current.race).padStart(2,'0')+match[1]+day.replaceAll('-',''),
       race_date:group?group.item.race_date:day,race_number:group?group.item.race_number:current.race,

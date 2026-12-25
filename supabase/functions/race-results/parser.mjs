@@ -21,13 +21,13 @@ export function raceIdentity(raw) {
   require(url.protocol === 'https:' && ['keirin.kdreams.jp','my.keirin.kdreams.jp'].includes(url.hostname)
     && !url.username && !url.password && !url.port && !url.hash, 'Invalid source host');
   require(!url.search || url.search === '?pageType=showResult', 'Invalid source query');
-  const m = /^\/([a-z]+)\/racedetail\/(\d{2})(\d{8})(\d{2})(\d{4})\/$/.exec(url.pathname);
+  const m = /^\/([a-z]+)\/racedetail\/(\d{2})(\d{8})(\d{2})(0[0-6])(\d{2})\/$/.exec(url.pathname);
   require(m, 'Invalid source path');
-  const [,slug,code,start,day,number] = m;
+  const [,slug,code,start,day,delay,number] = m;
   require(venues[code] === slug && +day >= 1 && +day <= 6 && +number >= 1 && +number <= 12, 'Invalid race identity');
   const date = new Date(start.slice(0,4)+'-'+start.slice(4,6)+'-'+start.slice(6)+'T00:00:00Z');
   require(Number.isFinite(date.valueOf()) && date.toISOString().slice(0,10).replaceAll('-','') === start, 'Invalid meeting date');
-  date.setUTCDate(date.getUTCDate() + Number(day) - 1);
+  date.setUTCDate(date.getUTCDate() + Number(day) + Number(delay) - 1);
   const raceDate = date.toISOString().slice(0,10);
   const source = 'https://keirin.kdreams.jp' + url.pathname;
   return {source_url:source,result_url:source+'?pageType=showResult',race_id:String(+number).padStart(2,'0')+code+raceDate.replaceAll('-',''),race_date:raceDate,race_number:+number};

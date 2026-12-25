@@ -36,6 +36,11 @@ async function boot({all=false,reply=payload,fail=false}={}){
  const {parseResult,raceIdentity}=await import(pathToFileURL(path.join(project,'supabase/functions/race-results/parser.mjs')));
  const parse=html=>parseResult(new JSDOM(page(html)).window.document,source);
  assert.equal(raceIdentity(source).race_id,'124520261103');
+ const delayed = raceIdentity('https://keirin.kdreams.jp/toride/racedetail/2320261225010112/');
+ assert.equal(delayed.race_id,'122320261226');
+ assert.equal(delayed.race_number,12);
+ assert.equal(delayed.race_date,'2026-12-26');
+ assert.equal(raceIdentity('https://keirin.kdreams.jp/hiratsuka/racedetail/3520261225020108/').race_id,'083520261227');
  for(const bad of [source.replace('https:','http:'),source.replace('keirin.kdreams.jp','example.com'),source.replace('toyohashi','gifu'),source+'?to=http://localhost',source.replace('20261102','20260230'),source.replace(/0012\/$/,'0099/')])assert.throws(()=>raceIdentity(bad),bad);
  const results=parse(placingTable()+payouts);
  assert.equal(results.rows.length,7);assert.equal(results.rows[0].name,'深谷知広');assert.equal(results.rows[0].time,'11.0');assert.equal(results.rows[1].shb,'S');assert.equal(results.rows[3].shb,'B');
