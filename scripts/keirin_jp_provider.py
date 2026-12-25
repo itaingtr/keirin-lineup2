@@ -292,7 +292,17 @@ def saved_riders():
             key = compact(row['name']), int(row['period'])
             known[key] = None if key in known else identifier
     except (OSError, ValueError, TypeError, KeyError):
-        return {}
+        known.clear()
+    # New S-class entrants may not yet have any saved race history.
+    try:
+        for row in json.loads(Path(__file__).with_name('verified_registrations.json').read_text()):
+            identifier = row['player_id']
+            if (re.fullmatch(r'\d{6}', identifier)
+                    and row['source'] == 'https://www.keirin.jp/pc/racerprofile?snum=' + identifier):
+                key = compact(row['name']), int(row['period'])
+                known.setdefault(key, identifier)
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
     return known
 
 
