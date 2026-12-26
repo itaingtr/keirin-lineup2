@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 import time
-from urllib.parse import urljoin
+from urllib.parse import urljoin, quote
 from urllib.request import Request,urlopen
 from export_pages import BASE,page_date,SHARED
 
@@ -15,6 +15,8 @@ def verification_files(site):
     """Public artifacts which must match the checked export before receipt."""
     current=(site/'index.html').read_text();day=page_date(current)
     files=['index.html','line'+day+'.html',*SHARED,'data/'+day+'/media.json','data/'+day+'/odds-config.json']
+    if (site/'line GP.html').is_file():
+        files.extend(['line GP.html','data/gp2026/ten-meetings.json','data/gp2026/previous-daily.json'])
     if (site/'odds/index.html').is_file():
         files.extend(['odds/index.html','odds/report.css','odds/report.js'])
     if (site/'handoff/index.html').is_file():files.append('handoff/index.html')
@@ -96,7 +98,7 @@ def verify(site,base):
     for attempt in range(12):
         try:
             for path in files:
-                url=urljoin(expected,path)+'?verify='+stamp+'-'+str(attempt)
+                url=urljoin(expected,quote(path))+'?verify='+stamp+'-'+str(attempt)
                 with urlopen(Request(url,headers={'Cache-Control':'no-cache'}),timeout=20) as response:
                     if response.status!=200 or not response.geturl().startswith(expected):
                         raise ValueError('Public access unexpectedly requires a redirect or login')

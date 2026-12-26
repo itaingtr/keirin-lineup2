@@ -82,6 +82,9 @@ def apply(page, site, output, day, available, *, all_results=False):
     if count != 1:
         raise ValueError('Card navigation is missing')
     page = re.sub(r'<title>[\s\S]*?</title>','<title>'+html.escape(title)+'</title>',page,count=1)
+    if '20261226' <= day <= '20261230':
+        page = page.replace('</h1></header>', '</h1><a class="gp-link" href="'+BASE+'line%20GP.html" aria-label="グランプリの出走表と予想オッズ">GP</a></header>', 1)
+        page = page.replace('</head>', '<style>.compact-card-heading{position:relative}.gp-link{position:absolute;right:12px;top:6px;padding:4px 12px;border-radius:5px;background:#ffdf82;color:#34270a;text-decoration:none;font:bold 13px/18px system-ui}</style></head>', 1)
     # Remove the superseded prose; search, shared comments and status messages remain available.
     page = re.sub(r'<footer\b[^>]*>[\s\S]*?</footer>','',page,count=1)
     page = re.sub(r'<p class="notice">[\s\S]*?</p>','',page,count=1)

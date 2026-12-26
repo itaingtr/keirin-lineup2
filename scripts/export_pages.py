@@ -302,6 +302,9 @@ def export(site,output,repository=REPOSITORY,*,allow_missing_current_history=Fal
             url = publish_asset(output, 'odds/'+name, (site/'odds'/name).read_bytes())
             report_page = report_page.replace('"'+name+'"', '"'+url+'"')
         (output/'odds/index.html').write_text(report_page)
+    if current_day >= '20261226':
+        from grand_prix import export_gp
+        export_gp(site, output, dates)
     handoff=site/'handoff/index.html'
     if handoff.is_file():
         destination=output/'handoff/index.html'

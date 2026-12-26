@@ -10,7 +10,8 @@
   // UTC + 9 hours gives JST. Three more hours move the cutoff to 21:00.
   const jstDay = (ahead = 0) => new Date(Date.now() + (9 + ahead) * 3600000).toISOString().slice(0,10).replaceAll('-', '');
   const activeDay = () => pageDay === jstDay() || pageDay === jstDay(3);
-  const canShowSaved = () => Boolean(pageDay && pageDay <= jstDay(autoOdds ? 3 : 0));
+  const preview = document.body.dataset.gpPreview === '2026' && document.getElementById('gp-forecast');
+  const canShowSaved = () => Boolean(preview) || Boolean(pageDay && pageDay <= jstDay(autoOdds ? 3 : 0));
   const rankColors = Boolean(document.body.dataset.raceCardLayout);
   const openPanels = new WeakMap();
   let savedPayload = null, savedRequest = null, lastFeedAttempt = 0;
@@ -122,6 +123,7 @@
     for (const row of root.children) openPanels.get(row)?.(payload);
   }
   async function loadSavedFeed(signal, force = false) {
+    if (preview) return JSON.parse(preview.textContent);
     if (autoOdds && savedRequest) return savedRequest;
     if (autoOdds && !force && savedPayload && Date.now() - lastFeedAttempt < 60000) return savedPayload;
     const request = (async () => {

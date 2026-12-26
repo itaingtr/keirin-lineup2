@@ -1,0 +1,21 @@
+{
+  "target_date": "2026-12-30",
+  "observed_at": "2026-12-27T08:53:00+09:00",
+  "official": "https://gp2026.tairakeirin.com/players/",
+  "entry": "https://keirin.netkeiba.com/race/entry/?race_id=202612301311&rf=dbprofile",
+  "venue": "いわき平",
+  "race": 11,
+  "start_time": "16:30",
+  "lineup": "91 526 3 47 8",
+  "players": [
+    {"no":1,"name":"古性優作","score":119.10,"prefecture":"大阪","age":35,"period":100,"player_id":"014838","stats":[4,0,0,1,6,0],"stats_date":"20261123"},
+    {"no":2,"name":"犬伏湧也","score":120.31,"prefecture":"徳島","age":31,"period":119,"player_id":"015553","stats":[0,10,4,5,0,0],"stats_date":"20261123"},
+    {"no":3,"name":"山口拳矢","score":115.00,"prefecture":"岐阜","age":30,"period":117,"player_id":"015451","stats":[12,2,1,9,5,0],"stats_date":"20261123"},
+    {"no":4,"name":"眞杉匠","score":117.42,"prefecture":"栃木","age":27,"period":113,"player_id":"015242","stats":[2,2,0,1,2,0],"stats_date":"20261123"},
+    {"no":5,"name":"石原颯","score":116.79,"prefecture":"香川","age":26,"period":117,"player_id":"015465","stats":[0,15,8,6,0,0],"stats_date":"20261123"},
+    {"no":6,"name":"松浦悠士","score":116.00,"prefecture":"広島","age":36,"period":98,"player_id":"014681","stats":[4,0,0,1,10,2],"stats_date":"20261214"},
+    {"no":7,"name":"吉田拓矢","score":120.29,"prefecture":"茨城","age":31,"period":107,"player_id":"015039","stats":[2,2,1,4,1,1],"stats_date":"20261118"},
+    {"no":8,"name":"深谷知広","score":116.62,"prefecture":"静岡","age":36,"period":96,"player_id":"014534","stats":[7,12,7,9,0,0],"stats_date":"20261123"},
+    {"no":9,"name":"脇本雄太","score":112.76,"prefecture":"福井","age":37,"period":94,"player_id":"014396","stats":[0,0,0,2,1,0],"stats_date":"20261123"}
+  ]
+}

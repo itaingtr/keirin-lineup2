@@ -2,6 +2,7 @@
 set -euo pipefail
 
 public_dir=$1
+node tests/test_grand_prix.cjs "$public_dir"
 
 node tests/test_history_refinements.cjs "$public_dir"
 if [[ "${LAYOUT_BROWSER:-chromium}" != webkit ]]; then
