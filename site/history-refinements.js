@@ -223,6 +223,7 @@
   }
   async function reason(race,player,history) {
     if (history.player_id !== player.playerId || !history.start_source_url) return null;
+    if (history.provider === 'kdreams' && history.reason) return {text:history.reason,observed:history.observed_at};
     const url = new URL(history.start_source_url);url.search='';url.hash='';
     const data = await window.keirinPublicResults.read(url.href);
     if (data.race_id !== history.race_id || data.race_date !== history.race_date || data.race_number !== history.race_number) return null;

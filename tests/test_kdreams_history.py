@@ -28,6 +28,37 @@ def result_page():
 
 
 class KdreamsHistoryTests(unittest.TestCase):
+    def test_missing_day_uses_archived_rakuten_link_and_preserves_official(self):
+        from kdreams_history import fill_missing_results
+        from tempfile import TemporaryDirectory
+        source = 'https://keirin.kdreams.jp/toyohashi/racedetail/4520261102030006/'
+        prior = source[:-7] + '010112/'
+        before = dict(no=4, name='雨谷一樹', period='96', playerId='014505')
+        current = dict(no=1, name='雨谷一樹', period=96, player_id='014505', meeting_results=[])
+        data = dict(target_date='2026-11-04', races=[dict(source=source, players=[current])])
+        calls = []
+        def read(url):
+            calls.append(url)
+            return result_page(), K['observed_at']
+        with TemporaryDirectory() as temp:
+            folder = Path(temp) / 'line20261103.html'
+            folder.mkdir()
+            old = [dict(source=prior, players=[before])]
+            (folder/'index.html').write_text('const races='+json.dumps(old)+';\nconst body=')
+            fill_missing_results(data, Path(temp), read)
+            result, = current['meeting_results']
+            self.assertEqual(result['provider'], 'kdreams')
+            self.assertEqual(result['race_date'], '2026-11-03')
+            self.assertEqual(result['car_number'], 4)
+            self.assertTrue(result['start'])
+            self.assertIsNone(result['home'])
+            for key in ('order','final_half_record'):
+                self.assertEqual(result[key], self.history()['014505'][key])
+            current['meeting_results'] = [self.history()['014505']]
+            fill_missing_results(data, Path(temp), read)
+            self.assertEqual(current['meeting_results'][0]['provider'], 'keirin.jp')
+            self.assertEqual(calls, [prior+'?pageType=showResult'])
+
     def history(self):
         entries=parse_cards({'raceInfo':[{'raceNo':'12','shumokuName':'Ｓ級準決勝','sensyuTypeInfo':J['previous']['players']}]})[12]['players']
         return parse_results({'tyakujyunItemSubData':J['result']},'45','20261103',12,'20261102',entries)

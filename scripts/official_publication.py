@@ -21,7 +21,7 @@ from rider_identities import collect_identities, validate_identities
 from update_publication import git, morning_recovery_date, publish_feed, requested_mode
 from venues import identity
 from keirin_jp_provider import enrich_cards, check_url as check_official_url, program_url
-from kdreams_history import enrich_start_flags
+from kdreams_history import enrich_start_flags, fill_missing_results
 from rider_details import collect_details, details_from_dataset, stage_details, validate_details
 from lineup_refresh import refresh_lineups
 from publication_state import card_digest,is_confirmed,read_receipt
@@ -134,8 +134,8 @@ def build_card(dataset, checked_at, known_dates=()):
                 require(source['url']==program_url(race['venueCode'],target.replace('-','')),'Registration source date/venue differs')
                 require(any(s['provider']==source['provider'] and s['url']==source['url'] and s['observed_at']==source['observed_at'] for s in history_sources),'Registration identity lacks observation receipt')
             for result in player['meetingResults']:
-                require(result.get('provider')=='keirin.jp','Active prior results require official records')
-                require(any(s['provider']=='keirin.jp' and s['url']==result['result_url'] and s['observed_at']==result.get('observed_at') for s in history_sources),'Prior result lacks observation receipt')
+                require(result.get('provider') in ('keirin.jp', PROVIDER),'Unknown prior result provider')
+                require(any(s['provider']==result['provider'] and s['url']==result['result_url'] and s['observed_at']==result.get('observed_at') for s in history_sources),'Prior result lacks observation receipt')
                 if result.get('start') is not None:
                     flag_url=result.get('start_source_url','')
                     parsed=urlsplit(flag_url)
@@ -241,6 +241,7 @@ def collect_candidate(ref, collection_date, mode, saved_card, saved_races):
             if pending.get(source) == []:
                 pending[source] = roster
     dataset = reuse_results(dataset, saved_card, saved_races)
+    fill_missing_results(dataset, ROOT / 'site')
     names = git('ls-tree', '--name-only', ref + ':fallback/cards').splitlines()
     known_dates = [name for name in names if re.fullmatch(r'\d{8}', name)]
     return build_card(dataset, datetime.now(timezone.utc).isoformat(), known_dates)

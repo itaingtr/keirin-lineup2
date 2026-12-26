@@ -27,7 +27,7 @@ def parse_result_flags(doc,url):
         flags=compact(values[7].text())
         require(flags in ('','S','B','SB','BS','S/B','B/S'),'Unknown K Dreams S/B value')
         output[number]={'no':number,'name':p['name'],'period':p['period'],'rank':compact(values[1].text()),
-                        'time':compact(values[5].text()),'start':'S' in flags,'back':'B' in flags}
+                        'time':compact(values[5].text()),'reason':compact(values[8].text()),'start':'S' in flags,'back':'B' in flags}
     require(bool(output),'K Dreams result riders unavailable')
     return output
 
@@ -91,3 +91,92 @@ def enrich_start_flags(dataset,read=fetch):
                 history['start_observed_at']=observed
     print('K DREAMS SUPPLEMENTAL RESULT PAGES CHECKED',len(cache),'official results kept',flush=True)
     return result
+
+
+def fill_missing_results(dataset, site, read=fetch):
+    """Read only missing days. Reuse the actual previous links, including postponements."""
+    from datetime import date, timedelta
+    from meeting_history import validate_history
+    from previous_meetings import ACCIDENTS
+    from published_card import parse_page
+    from kdreams_provider import race_identity
+    import re
+    import time
+
+    target = date.fromisoformat(dataset['target_date'])
+    missing = {}
+    for race in dataset['races']:
+        source = race['source']
+        info = race_identity(source)
+        for player in race['players']:
+            seen = {r['meeting_day'] for r in player.get('meeting_results', [])}
+            for day in range(1, info['day']):
+                if day in seen or not player.get('player_id'):
+                    continue
+                actual = target - timedelta(days=info['day'] - day)
+                key = (compact(player['name']), int(player['period']))
+                missing.setdefault(actual, {})[key] = (source, player, day)
+    for actual, riders in missing.items():
+        path = site / f'line{actual:%Y%m%d}.html' / 'index.html'
+        if not path.is_file():
+            continue
+        try:
+            prior = parse_page(path.read_text())
+        except (ValueError, OSError) as error:
+            print('PREVIOUS CARD UNAVAILABLE', actual, str(error)[:100], flush=True)
+            continue
+        for old in prior:
+            try:
+                link = old['source']
+                event = race_identity(link)
+                if event['date'] != actual.strftime('%Y%m%d'):
+                    continue
+                cars = {}
+                for p in old['players']:
+                    key = compact(p['name']), int(p['period'])
+                    if key not in riders:
+                        continue
+                    source, player, day = riders[key]
+                    if source[:-7] != link[:-7] or p.get('playerId') != player['player_id']:
+                        continue
+                    cars[p['no']] = (key, source, player, day)
+                if not cars:
+                    continue
+                url = link + '?pageType=showResult'
+                if read is fetch:
+                    time.sleep(.5)
+                doc, stamp = _doc_read(url, read)
+                rows = parse_result_flags(doc, url)
+            except Exception as error:
+                print('RAKUTEN RESULT PENDING', actual, str(error)[:120], flush=True)
+                continue
+            saved = 0
+            for no, (key, source, player, day) in cars.items():
+                row = rows.get(no)
+                if not row or (compact(row['name']), row['period']) != key:
+                    continue
+                rank = row['rank'].removesuffix('着')
+                accident = ACCIDENTS.get(rank, '')
+                if not accident and not re.fullmatch('[1-9]', rank):
+                    continue
+                number = event['race']
+                record = dict(provider='kdreams', player_id=player['player_id'], car_number=no,
+                    race_id=f"{number:02}{event['code']}{event['date']}", meeting_day=day,
+                    race_number=number, race_date=actual.isoformat(), result_url=url, observed_at=stamp,
+                    order=0 if accident else int(rank), display_type=0, has_accident=bool(accident),
+                    accident=accident, accident_name=rank if accident else '',
+                    final_half_record=row['time'] if re.fullmatch(r'\d{1,2}\.\d{1,3}', row['time']) else None,
+                    start=row['start'], home=None, back=row['back'], start_source_url=url,
+                    start_observed_at=stamp, reason=row['reason'])
+                try:
+                    player['meeting_results'] = validate_history([*player.get('meeting_results', []), record], source)
+                except ValueError as error:
+                    print('RAKUTEN RIDER PENDING', url, no, str(error)[:100], flush=True)
+                    continue
+                saved += 1
+                riders.pop(key, None)
+            if saved:
+                dataset.setdefault('history_sources', []).append(dict(provider='kdreams', url=url,
+                    observed_at=stamp, kind='meeting_result'))
+                print('RAKUTEN MEETING RESULTS', url, saved, flush=True)
+    return dataset

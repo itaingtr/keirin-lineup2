@@ -42,9 +42,10 @@ def validate_history(results, source):
                         and query.get('raceNo')==str(number), 'OddsPark result identity differs')
             elif item.get('provider')=='kdreams':
                 path = urlsplit(source).path
-                expected = f'{path[:-7]}{day:02}{path[-5:-3]}{number:02}/'
+                event = identity(result._replace(query='').geturl())
                 require(result.hostname in ('keirin.kdreams.jp','my.keirin.kdreams.jp')
-                        and result.path==expected and query=={'pageType':'showResult'}, 'K Dreams result identity differs')
+                        and result.path[:-7]==path[:-7] and event['race']==number
+                        and event['date']==result_date.strftime('%Y%m%d') and query=={'pageType':'showResult'}, 'K Dreams result identity differs')
             elif item.get('provider')=='keirin.jp':
                 require(result.hostname in ('keirin.jp','www.keirin.jp')
                         and result.path=='/pc/dfw/dataplaza/guest/raceresult'
