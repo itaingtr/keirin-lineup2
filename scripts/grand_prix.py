@@ -32,9 +32,61 @@ def preview():
     return info, dataset, races[0]
 
 
-def histories(page, site, output, race, target):
-    """Reuse saved meetings without writing to the regular daily card or rider index."""
+def saved_meetings(site, race, info):
+    """Add the last entered meeting and times missing from the ten-meeting index."""
+    import re
+    from published_card import parse_page
+    from recent_flags import read_index, read_record
     cache = known_histories(site, [race])
+    index = read_index(site)['races']
+    records = {}
+    def result(key, rider):
+        if key not in index:
+            return None
+        if key not in records:
+            records[key] = read_record(site, index[key])['players']
+        return next((p for p in records[key] if p['player_id'] == rider['player_id']
+                     and p['name'] == rider['name'] and int(p['period']) == rider['period']), None)
+
+    for rider in info['players']:
+        identifier, raw = rider['player_id'], rider['stats_date']
+        meetings = cache.setdefault(identifier, [])
+        try:
+            html = (site / f'line{raw}.html' / 'index.html').read_text()
+            entry, member = next((r,p) for r in parse_page(html) for p in r['players']
+                                 if p.get('playerId') == identifier and p['name'] == rider['name'])
+            code, number = entry['venueCode'], entry['race']
+            key = f'{number:02}{code}{raw}'
+            finish = result(key, rider)
+            if finish and not any(d.get('race_id') == key for m in meetings for d in m['days']):
+                start = entry['meetingStart']
+                grade = int(json.loads(re.search(r'const videoGrades=(.*);',html)[1])[code+start])
+                days = deepcopy(member['meetingResults'])
+                days.append(dict(race_id=key, race_number=number, race_type=entry['raceType'],
+                                 race_date=f'{raw[:4]}-{raw[4:6]}-{raw[6:]}', meeting_day=entry['meetingDay'],
+                                 player_id=identifier, order=finish['order'], accident=finish['accident']))
+                for day in days:
+                    day['video_url'] = ('https://keirin.kdreams.jp/stadium/digest/?kyogijoCd='+code+
+                        '&kaisaiDate='+day['race_date'].replace('-','')+'&gradeCd='+str(grade)+'&raceNo='+str(day['race_number']))
+                if not meetings or meetings[-1]['days'][-1]['race_date'] < days[0]['race_date']:
+                    meetings.append(dict(start_date=f'{start[:4]}-{start[4:6]}-{start[6:]}',
+                                         grade_code=grade, venue_code=code, venue=entry['venue'], days=days))
+            for meeting in meetings[-2:]:
+                for day in meeting['days']:
+                    row = result(day.get('race_id'), rider)
+                    if row and row['order'] == day.get('order'):
+                        for field in ('final_half_record', 'start', 'home', 'back'):
+                            if row.get(field) is not None:
+                                day[field] = row[field]
+        except (OSError, ValueError, KeyError, IndexError, StopIteration, TypeError) as error:
+            print('GP history unavailable', identifier, str(error)[:90])
+    return cache
+
+
+def histories(page, site, output, race, info):
+    """Reuse saved meetings without writing to the regular daily card or rider index."""
+    cache = saved_meetings(site, race, info)
+    target = info['target_date']
     folder = output / 'data' / 'gp2026'
     folder.mkdir(parents=True, exist_ok=True)
     for kind, filename in [('ten-meetings', 'ten-meetings.json'), ('previous-meetings', 'previous-daily.json')]:
@@ -84,7 +136,7 @@ def export_gp(site, output, dates):
     for p in marks['races'][0]['players']:
         p['mark'] = ''
     page = public_html(card['html'], DAY, marks, fields('player_id'), fields('prefecture','age'))
-    page = histories(page, site, output, race, target)
+    page = histories(page, site, output, race, info)
     page = refine(results(page, site, output, DAY), site, output, DAY)
     page = navigation(page, site, output, DAY, sorted(set(dates) | {DAY}))
     page = page.replace('href="'+BASE+'line%20GP.html" aria-label="グランプリの出走表と予想オッズ">GP</a>', 'href="'+BASE+'" aria-label="トップへ">戻る</a>')
