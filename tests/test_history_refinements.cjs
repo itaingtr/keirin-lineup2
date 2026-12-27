@@ -47,6 +47,16 @@ for(const race of races)for(const player of race.players)for(const item of playe
 }
 assert.ok(previous.size>0&&mismatch,'A checked card with real prior races is required');
 previous.get(mismatch.source).rows.get(mismatch.no).name='照合しない別選手';
+// Exercise the same five-character truncation for saved and fetched reasons.
+// The deliberate mismatch must go through the reader, without a cached reason.
+for(const race of races)for(const player of race.players)for(const item of player.meetingResults||[]){
+ if(item.provider!=='kdreams'||!item.reason)continue;
+ const url=new URL(item.start_source_url);url.search='';
+ if(url.href===mismatch.source&&item.car_number===mismatch.no)delete item.reason;
+ else item.reason='打鐘で先行して粘る';
+}
+const fixturePage=fs.readFileSync(path.join(directory,target),'utf8').replace(
+ /const races=.*;\nconst body=/,()=> 'const races='+JSON.stringify(races).replaceAll('<','\\u003c')+';\nconst body=');
 const oddsFixture=process.argv[3]?JSON.parse(fs.readFileSync(process.argv[3],'utf8')):{results:races.map(race=>({ok:true,snapshot:{
  provider:'kdreams',parser_version:2,race_key:new URL(race.source).pathname,bet_type:'exacta',status:'snapshot',observed_at:new Date().toISOString(),
  odds:race.players.flatMap(a=>race.players.filter(b=>b.no!==a.no).map(b=>({first:a.no,second:b.no,value:a.no*10+b.no+.125})))
@@ -89,7 +99,7 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
     if(request.url().startsWith(prefix)){
      const file=path.resolve(directory,decodeURIComponent(url.pathname.slice('/keirin-lineup2/'.length))||'index.html');
      if(!file.startsWith(directory+path.sep)){await route.fulfill({status:403,body:''});return;}
-     try{await route.fulfill({status:200,contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.json')?'application/json':'text/html; charset=utf-8',body:fs.readFileSync(file)});}catch{await route.fulfill({status:404,body:''});}
+     try{await route.fulfill({status:200,contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.json')?'application/json':'text/html; charset=utf-8',body:file===path.join(directory,target)?fixturePage:fs.readFileSync(file)});}catch{await route.fulfill({status:404,body:''});}
      return;
     }
     await route.abort();
