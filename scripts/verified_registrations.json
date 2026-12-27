@@ -1,4 +1,7 @@
 [
   {"name":"栗本尚宗","period":113,"player_id":"015258","source":"https://www.keirin.jp/pc/racerprofile?snum=015258"},
-  {"name":"小笠原匠海","period":129,"player_id":"015975","source":"https://www.keirin.jp/pc/racerprofile?snum=015975"}
+  {"name":"小笠原匠海","period":129,"player_id":"015975","source":"https://www.keirin.jp/pc/racerprofile?snum=015975"},
+  {"name":"黒瀬浩太郎","period":123,"player_id":"015730","source":"https://www.keirin.jp/pc/racerprofile?snum=015730"},
+  {"name":"池野健太","period":109,"player_id":"015116","source":"https://www.keirin.jp/pc/racerprofile?snum=015116"},
+  {"name":"大野悟郎","period":83,"player_id":"013593","source":"https://www.keirin.jp/pc/racerprofile?snum=013593"}
 ]

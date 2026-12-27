@@ -72,6 +72,16 @@ def contested_lineup():
 
 
 class KdreamsProviderTests(unittest.TestCase):
+    def test_gp_titles_without_class(self):
+        meeting = {'venue':'いわき平','grade_code':6}
+        for label in ['予選（仁王賞）', '初日特選（韋駄天賞）', 'ヤンググランプリ']:
+            old, html = festival_card(1, label, 1)
+            url = 'https://keirin.kdreams.jp/iwakitaira/racedetail/1320261228010001/'
+            html = html.replace(old,url).replace('朝日新聞社杯競輪祭','KEIRINグランプリ２０２６').replace('11月18日','12月28日')
+            self.assertEqual(parse_card(Document(html).root,url,meeting)['race_type'],'Ｓ級'+label)
+            with self.assertRaises(ValueError):
+                parse_card(Document(html.replace('<td>S2</td>','<td>A2</td>')).root,url,meeting)
+
     def test_diamond_race_is_normalized_only_after_current_s_class_verification(self):
         meeting={'venue':'小倉','grade_code':5,'night':True}
         for grades in [('SS','S1','S2'),('ＳＳ','Ｓ１','Ｓ２')]:

@@ -6,7 +6,7 @@ import re
 
 from public_assets import publish_asset
 from published_card import parse_page
-from venues import identity
+from venues import identity, VENUES
 
 BASE = '/keirin-lineup2/'
 CUTOVER = '20261115'
@@ -50,6 +50,36 @@ def _day_link(day, offset, available, all_results):
     return '<a class="'+classes+'" href="'+href+'">'+label+'</a>'
 
 
+def alternate_video_menu(races, day):
+    """Optional venue/day links. The normal Rakuten replay stays first."""
+    broadcasts = {('13','20261228'):'Wox8NaYccTc', ('13','20261229'):'oogaYfYaniY',
+                  ('13','20261230'):'E04X0oWjjaE', ('35','20261226'):'k65gg-I3XAk'}
+    entries = {}
+    for race in races:
+        code = identity(race['source'])['code']
+        entries[day,code] = VENUES[code][0]
+        for player in race['players']:
+            for record in player.get('meetingResults', []):
+                entries[record['race_date'].replace('-', ''), code] = VENUES[code][0]
+    rows = []
+    for (date, code), venue in sorted(entries.items(), reverse=True):
+        label = f'{int(date[4:6])}/{int(date[6:])} {html.escape(venue)}'
+        url = ('https://api.sp.oddspark.com/keirin/SpRaceList.do?gamenId=S809'
+               '&amp;gamenKoumokuId=votePopupKeirinRaceList&amp;joCd='+code+'&amp;kaisaiBi='+date)
+        movie = broadcasts.get((code,date))
+        if movie:
+            backup = f'<a href="https://www.youtube.com/watch?v={movie}">YouTube中継</a>'
+        else:
+            from urllib.parse import quote_plus
+            query = quote_plus(f'{venue}競輪 {date[:4]}/{date[4:6]}/{date[6:]} 中継')
+            backup = f'<a href="https://www.youtube.com/results?search_query={query}">YouTube検索</a>'
+        rows.append(f'<div>{label}　<a href="{url}">オッズパーク</a>　{backup}</div>')
+    return ('<details style="font-size:12px;line-height:2;color:#31486a"><summary style="cursor:pointer">'
+            '映像が開かないときはこちらにゃ（代替映像）</summary>'
+            '楽天を優先しているにゃ。オッズパークでは各Rの「レース映像」を選んでにゃ。'
+            + ''.join(rows) + '</details>')
+
+
 def apply(page, site, output, day, available, *, all_results=False):
     if not all_results and day < CUTOVER:
         return page
@@ -73,6 +103,7 @@ def apply(page, site, output, day, available, *, all_results=False):
     controls += '<button type="button" class="refresh-button reload-button" onclick="location.reload()" aria-label="ページを更新">更新</button>'
     nav = '<section class="compact-navigation" aria-label="ページ上部のメニュー"><div class="compact-date-row">'+controls+'</div>'
     nav += '<nav class="compact-quick-row" aria-label="基本メニュー">'+_quick_links(day)+'</nav>'
+    nav += alternate_video_menu(races,day)
     nav += '<nav id="venue-nav" class="venue-navigation compact-venues" aria-label="開催競輪場と全結果"></nav></section>'
     page, count = re.subn(r'<header\b[^>]*>[\s\S]*?</header>',
                          '<header class="compact-card-heading"><h1>'+html.escape(title)+'</h1></header>',page,count=1)

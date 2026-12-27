@@ -322,10 +322,16 @@ def parse_card(doc, url, meeting, *, partial=False):
         if re.search(r'\d+R\s+(?:[ＡAＬL]級|ガールズ|チャレンジ)', title):
             return None
         special = re.search(r'\b(\d+)R\s+([^|]+?)\s*\|', title)
-        require(special is not None and special[2] in SPECIAL_S_CLASS_RACES
-                and meeting['grade_code'] == 5 and meeting['venue'] == '小倉'
-                and race_identity(url)['code'] == '81', 'Unrecognized K Dreams race class')
-        number, race_type = int(special[1]), SPECIAL_S_CLASS_RACES[special[2]]
+        ident = race_identity(url)
+        if (special and ident['code'] == '13' and ident['start'] == '20261228'
+                and meeting['venue'] == 'いわき平' and 'グランプリ' in title):
+            # GP series titles omit the class. Check every rider below.
+            number, race_type = int(special[1]), 'Ｓ級' + special[2].strip()
+        else:
+            require(special is not None and special[2] in SPECIAL_S_CLASS_RACES
+                    and meeting['grade_code'] == 5 and meeting['venue'] == '小倉'
+                    and race_identity(url)['code'] == '81', 'Unrecognized K Dreams race class')
+            number, race_type = int(special[1]), SPECIAL_S_CLASS_RACES[special[2]]
         expected_classes = {'SS', 'S1', 'S2'}
     else:
         number, race_type = int(kind[1]), kind[2]
