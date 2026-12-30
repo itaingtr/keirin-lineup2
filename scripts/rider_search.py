@@ -181,7 +181,7 @@ def export_search(site, output):
     catalogue = {'schema_version': 1, 'kind': 'rider_search',
         'players': sorted(players.values(), key=lambda player: (player['name'], player['player_id']))}
     (destination/'riders.json').write_text(encode(catalogue))
-    config = json.loads((site/'race-results-config.json').read_text())
-    (destination/'profile-config.json').write_text(encode({
-        'endpoint': config['endpoint'].rsplit('/', 1)[0]+'/rider-profile', 'anon_key': config['anon_key']}))
+    # Source collection runs independently. Search reads checked display stock
+    # while KEIRIN.JP is unavailable, without invoking its profile function.
+    (destination/'profile-config.json').write_text(encode({'source_policy':'kdreams'}))
     return {'players': len(players), 'href': '/keirin-lineup2/daily-results/index.html'}

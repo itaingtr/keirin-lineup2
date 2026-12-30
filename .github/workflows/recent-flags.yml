@@ -13,6 +13,8 @@ permissions:
 concurrency:
   group: keirin-lineup2-recent-flags
   cancel-in-progress: false
+env:
+  KEIRIN_SOURCE_POLICY: kdreams
 jobs:
   collect:
     runs-on: ubuntu-latest

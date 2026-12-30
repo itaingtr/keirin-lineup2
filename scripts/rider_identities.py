@@ -8,6 +8,8 @@ from source_http import fetch
 from venues import identity
 
 CONDITION_CUTOVER = '20261102'
+OPTIONAL_REGISTRATION_CUTOVER = '2026-12-31'
+OPTIONAL_REGISTRATION_POLICY = 'verified-card-with-optional-registration'
 
 
 def existing_id(player):
@@ -20,7 +22,10 @@ def existing_id(player):
 
 def validate_identities(data, races, target):
     providers={identity(r['source'])['provider'] for r in races}
-    require(len(providers)==1 and data.get('schema_version') == 1 and data.get('provider') in providers
+    optional = (data.get('schema_version') == 2 and providers == {'kdreams'}
+                and target >= OPTIONAL_REGISTRATION_CUTOVER
+                and data.get('identity_policy') == OPTIONAL_REGISTRATION_POLICY)
+    require(len(providers)==1 and (data.get('schema_version') == 1 or optional) and data.get('provider') in providers
             and data.get('target_date') == target, 'Wrong rider identity date/provider')
     rows = data.get('races', [])
     mapped = {row['source_url']: row for row in rows}
@@ -37,22 +42,32 @@ def validate_identities(data, races, target):
         for player in race['players']:
             saved = players.get(player['no'], {})
             identifier = saved.get('player_id')
+            require(saved.get('name') == player['name'] and saved.get('period') == str(player['period']),
+                    'Rider ID does not match car/name/period')
+            known = existing_id(player)
+            if optional and identifier is None:
+                require('player_id' in saved and saved.get('identity_pending') is True
+                        and known is None and not player.get('meetingResults'),
+                        'Unidentified card cannot discard a saved rider identity or history')
+                continue
             require(isinstance(identifier, str) and re.fullmatch(r'\d{1,12}', identifier)
-                    and saved.get('name') == player['name'] and saved.get('period') == str(player['period']),
+                    and not saved.get('identity_pending'),
                     'Rider ID does not match car/name/period')
             require(identifier not in seen, 'Duplicate rider on the race date')
             seen.add(identifier)
-            known = existing_id(player)
             require(known is None or known == identifier, 'Rider ID differs from saved meeting history')
     return data
 
 
-def collect_identities(races, target, observed_at, reader=fetch):
+def collect_identities(races, target, observed_at, reader=fetch, *, allow_unidentified=False):
+    optional = (allow_unidentified and target >= OPTIONAL_REGISTRATION_CUTOVER
+                and all(identity(r['source'])['provider'] == 'kdreams' for r in races))
+    require(not allow_unidentified or optional, 'Optional registration requires a current K Dreams card')
     records = []
     for race in races:
         ids = {p['no']: existing_id(p) for p in race['players']}
         observed = observed_at
-        if not all(ids.values()):
+        if not all(ids.values()) and not optional:
             ident = identity(race['source'])
             require(ident['provider']=='winticket','Official cards require verified rider IDs; no legacy-provider fallback')
             day = int(urlsplit(race['source']).path.rstrip('/').split('/')[-2])
@@ -80,10 +95,14 @@ def collect_identities(races, target, observed_at, reader=fetch):
         records.append({'source_url': race['source'], 'observed_at': observed,
                         'players': [{'no': p['no'], 'name': p['name'], 'period': str(p['period']),
                                      'player_id': ids[p['no']],
+                                     **({'identity_pending': True} if ids[p['no']] is None else {}),
                                      **({'identity_source':dict(p['identitySource'])} if 'identitySource' in p else {})}
                                     for p in race['players']]})
-        print('RIDER IDENTITIES', race['venue'], race['race'], 'R verified', flush=True)
+        missing=sum(identifier is None for identifier in ids.values())
+        print('RIDER IDENTITIES', race['venue'], race['race'], 'R card checked;',
+              len(ids)-missing,'registrations verified;',missing,'pending',flush=True)
     providers={identity(r['source'])['provider'] for r in races}
     require(len(providers)==1,'Mixed rider identity providers')
-    return validate_identities({'schema_version': 1, 'provider': providers.pop(),
+    return validate_identities({'schema_version': 2 if optional else 1, 'provider': providers.pop(),
+                                **({'identity_policy': OPTIONAL_REGISTRATION_POLICY} if optional else {}),
                                 'target_date': target, 'races': records}, races, target)

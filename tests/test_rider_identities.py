@@ -46,5 +46,44 @@ class RiderIdentityTests(unittest.TestCase):
             changed=deepcopy(data);edit(changed)
             with self.assertRaises(ValueError):validate_identities(changed,self.races,'2026-10-22')
 
+    def optional_races(self):
+        source='https://keirin.kdreams.jp/kochi/racedetail/7420261231010006/'
+        race=deepcopy(self.races[0])
+        race.update(source=source,venue='高知',venueCode='74',meetingStart='20261231',meetingDay=1,race=6)
+        for player in race['players']:
+            player['meetingResults']=[]
+            player.pop('playerId',None)
+        race['players'][0]['playerId']='015101'
+        return [race]
+
+    def test_optional_registration_keeps_complete_roster_without_source_reads(self):
+        races=self.optional_races()
+        def blocked(*args):self.fail('An optional JKA registration must not trigger another provider')
+        data=collect_identities(races,'2026-12-31',OBSERVED,blocked,allow_unidentified=True)
+        self.assertEqual(data['schema_version'],2)
+        self.assertEqual([p['player_id'] for p in data['races'][0]['players']],['015101',None,None])
+        self.assertTrue(data['races'][0]['players'][1]['identity_pending'])
+        self.assertEqual(len(data['races'][0]['players']),3)
+
+    def test_optional_registration_cannot_downgrade_a_known_identity_or_weakly_match(self):
+        races=self.optional_races()
+        data=collect_identities(races,'2026-12-31',OBSERVED,allow_unidentified=True)
+        for edit in [lambda d:d['races'][0]['players'][0].update(player_id=None,identity_pending=True),
+                     lambda d:d['races'][0]['players'][1].update(identity_pending=False),
+                     lambda d:d['races'][0]['players'][1].update(name='別人'),
+                     lambda d:d['races'][0]['players'][1].update(period='999'),
+                     lambda d:d.update(schema_version=1),
+                     lambda d:d.pop('identity_policy')]:
+            changed=deepcopy(data);edit(changed)
+            with self.assertRaises(ValueError):validate_identities(changed,races,'2026-12-31')
+
+    def test_optional_registration_is_not_available_to_legacy_cards(self):
+        with self.assertRaises(ValueError):
+            collect_identities(self.races,'2026-10-22',OBSERVED,allow_unidentified=True)
+        races=self.optional_races()
+        races[0]['source']=races[0]['source'].replace('20261231','20261230')
+        with self.assertRaises(ValueError):
+            collect_identities(races,'2026-12-30',OBSERVED,allow_unidentified=True)
+
 
 if __name__=='__main__':unittest.main()

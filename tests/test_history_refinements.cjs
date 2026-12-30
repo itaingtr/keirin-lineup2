@@ -6,19 +6,12 @@ const directory=path.resolve(process.argv[2]||'public');
 let target='index.html';
 const parseCard=name=>JSON.parse(/const races=(.*);\nconst body=/.exec(fs.readFileSync(path.join(directory,name),'utf8'))[1]);
 let races=parseCard(target);
-const cardDate=race=>{
- const start=String(race?.meetingStart||'');
- if(!/^\d{8}$/.test(start))return '';
- const date=new Date(Date.UTC(Number(start.slice(0,4)),Number(start.slice(4,6))-1,Number(start.slice(6))));
- date.setUTCDate(date.getUTCDate()+Math.max(1,Number(race.meetingDay)||1)-1);
- return date.toISOString().slice(0,10).replaceAll('-','');
-};
+const publishedRaces=races;
 const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('-','');
-if(races[0]&&cardDate(races[0])>today){
- const todayCard='line'+today+'.html';
- if(fs.existsSync(path.join(directory,todayCard))){target=todayCard;races=parseCard(target);}
-}
-// Prefer a recent cross-day card so a first-day top still checks the current layout.
+// Keep the actual top as the current-layout subject even after tomorrow has
+// been published. The historical matching regression also needs shared prior
+// races; its ordinary-title fixture must not alter a frozen GP archive whose
+// longer source headings intentionally wrap in its saved layout.
 function hasSharedPrior(card){
  const firstCars=new Map();
  for(const race of card)for(const player of race.players)for(const result of player.meetingResults||[]){
@@ -32,7 +25,7 @@ if(!hasSharedPrior(races)){
  const dates=fs.readdirSync(directory).filter(name=>/^line\d{8}\.html$/.test(name)&&name.slice(4,12)>='20261116'&&name.slice(4,12)<=today).sort().reverse();
  for(const name of dates){
   const card=parseCard(name);
-  if(hasSharedPrior(card)){target=name;races=card;break;}
+  if(hasSharedPrior(card)&&card.every(race=>race.raceType.length<=8)){target=name;races=card;break;}
  }
 }
 const previous=new Map();let mismatch;
@@ -69,6 +62,46 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
   if(browserName==='webkit')browser=await webkit.launch(launch);
   else if(process.env.CHROME_PATH)browser=await chromium.launch({...launch,executablePath:process.env.CHROME_PATH});
   else{try{browser=await chromium.launch({...launch,channel:'chrome'});}catch{browser=await chromium.launch({...launch,...(fs.existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{})});}}
+  if(target!=='index.html'){
+   for(const width of browserName==='webkit'?[393,414]:[320,390,393,414,428]){
+    const context=await browser.newContext({viewport:{width,height:926},isMobile:true,hasTouch:true});
+    const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
+    await context.route('**/*',async route=>{
+     const request=route.request(),url=new URL(request.url());
+     assert.ok(['GET','HEAD','OPTIONS'].includes(request.method()),'Current geometry must never write');
+     if(url.pathname.endsWith('/comments-passphrase.js'))return route.fulfill({contentType:'text/javascript',body:'window.keirinBoard={ready:false};'});
+     if(!request.url().startsWith(prefix))return route.abort();
+     const file=path.resolve(directory,decodeURIComponent(url.pathname.slice('/keirin-lineup2/'.length))||'index.html');
+     if(!file.startsWith(directory+path.sep)||!fs.existsSync(file))return route.fulfill({status:404,body:''});
+     return route.fulfill({contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.json')?'application/json':'text/html; charset=utf-8',body:fs.readFileSync(file)});
+    });
+    try{
+     await page.goto(prefix+'index.html');
+     await page.waitForFunction(()=>document.body.dataset.mobileLineupFit==='ready');
+     const geometry=await page.evaluate(()=>{
+      const first=document.querySelector('#rows>tr'),cell=document.createElement('td');cell.className='race-comment-cell';
+      cell.innerHTML='<div class="race-comment-feed">検証用コメントにゃ</div><form class="race-comment-form"><textarea class="race-comment-input"></textarea><button class="race-comment-save">投稿</button></form>';first.append(cell);
+      const box=node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width};};
+      return {races:document.querySelectorAll('#rows>tr').length,riders:document.querySelectorAll('#rows>tr .lineup .car').length,
+       media:[...document.querySelectorAll('#rows>tr .live-link')].map(box),fixed:document.body.dataset.pageScale==='fixed-canvas-20261123',
+       compact:document.body.dataset.mobileLayout==='compact-20261122',zoom:parseFloat(getComputedStyle(document.body).zoom)||1,
+       input:box(cell.querySelector('.race-comment-input')),save:box(cell.querySelector('.race-comment-save')),
+       feed:box(cell.querySelector('.race-comment-feed')),form:box(cell.querySelector('.race-comment-form')),search:box(document.querySelector('#search')),
+       font:getComputedStyle(cell.querySelector('.race-comment-input')).fontSize};
+     });
+     assert.equal(geometry.races,publishedRaces.length);assert.equal(geometry.riders,publishedRaces.reduce((sum,race)=>sum+race.players.length,0));
+     assert.ok(geometry.media.every(box=>box.right<=width+.3),JSON.stringify(geometry));
+     if(geometry.fixed){assert.equal(geometry.zoom,1);assert.ok(geometry.media.every(box=>box.right>=width-24),JSON.stringify(geometry));}
+     if(geometry.compact){
+      assert.ok(geometry.input.width>150&&geometry.input.right<width-10,JSON.stringify(geometry));
+      assert.ok(geometry.input.right<geometry.save.left&&geometry.save.right<width&&geometry.feed.right<width&&geometry.search.right<width+.5,JSON.stringify(geometry));
+      assert.ok(geometry.feed.top>=geometry.form.bottom&&Math.abs(geometry.feed.left-geometry.form.left)<.2,JSON.stringify(geometry));
+      assert.equal(geometry.font,'17px');
+     }
+     assert.deepEqual(errors,[]);console.log('CURRENT CARD GEOMETRY',browserName,width,geometry.races,geometry.riders,'all live links and input controls checked');
+    }finally{await context.close();}
+   }
+  }
   for(const width of browserName==='webkit'?[393,414]:[320,390,393,414,428]){
    const context=await browser.newContext({viewport:{width,height:width===393?852:width===414?736:926},isMobile:true,hasTouch:true});
    const errors=[],writes=[],counts=new Map();let active=0,maximum=0,oddsLoads=0,servedOdds=oddsFixture,oddsFailure=false,oddsDelay=0;

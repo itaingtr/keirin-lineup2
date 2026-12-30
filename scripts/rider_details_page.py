@@ -78,6 +78,8 @@ def apply_details(page, details):
     page = page.replace(period, "'+riderProfileMarkup(p,r)+'", 1)
     page = page.replace(clock, '''><span class="meeting-time-value">'+escapeHtml(time)+'</span></span></div>';''', 1)
     functions = DETAILS_FUNCTIONS
+    if day >= '20261231':
+        functions = functions.replace("+'-'+p.playerId", "+'-'+(p.playerId||'car-'+p.no)")
     if day >= '20261212':
         functions = functions.replace('riderDetailsDefault=false','riderDetailsDefault=true')
     page = page.replace('function riderMarkup(n,r,contestPosition=""){', functions+'function riderMarkup(n,r,contestPosition=""){', 1)

@@ -2,7 +2,7 @@
   'use strict';
   const M=window.RiderSearch,D=window.DailyResults,base=new URL('../',location.href),$=id=>document.getElementById(id);
   const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!=null)node.textContent=String(text);return node;};
-  let players=[],selected=null,token=0,queryTimer;
+  let players=[],selected=null,token=0,queryTimer,sourcePolicy='';
   let browse={region:'',role:'',sorts:[],all:false,page:0};
   const snapshots=new Map(),profiles=new Map();
   async function json(path,sha){
@@ -140,7 +140,7 @@
     const meetings=M.mergeMeetings(stock,profile);selected.meetings=meetings;
     const root=$('rider-meetings');root.replaceChildren();
     $('history-note').textContent=meetings.length+'場所・新しい順';
-    if(!meetings.length)root.append(el('p','empty',selected.loading?'成績を確認しています…':'保存済みの成績はありません。公式プロフから確認できます。'));
+    if(!meetings.length)root.append(el('p','empty',selected.loading?'成績を確認しています…':sourcePolicy==='kdreams'?'保存済みの成績はまだありません。':'保存済みの成績はありません。公式プロフから確認できます。'));
     for(const meeting of meetings){
       const row=el('section','meeting'),label=el('div','meeting-label');
       label.append(el('strong',meeting.grade_code===3?'grade-3':meeting.grade_code>=4?'grade-high':'',gradeName(meeting.grade_code)+meeting.venue),el('small','',meeting.start_date));
@@ -163,14 +163,35 @@
   }
   async function latest(active,force=false){
     const {player}=active;
-    if(!force&&profiles.has(player.player_id)){
-      active.profile=profiles.get(player.player_id);active.loading=false;
-      updatePlayerMetadata(player,active.profile);
-      if(selected===active){draw();$('profile-status').textContent='このセッションで確認済みの公式プロフィールを表示しています。';}
-      return;
-    }
     try{
-      const config=await json('daily-results/profile-config.json'),url=new URL(config.endpoint);
+      const config=await json('daily-results/profile-config.json');sourcePolicy=config.source_policy||'';
+      if(sourcePolicy==='kdreams'){
+        if(force){
+          const catalogue=await json('daily-results/riders.json');
+          if(catalogue.schema_version!==1||catalogue.kind!=='rider_search')throw new Error('選手台帳を確認できません');
+          const refreshed=catalogue.players.find(row=>row.player_id===player.player_id&&M.samePerson(row,player));
+          if(refreshed){
+            const checked={};
+            await Promise.all([['stock',refreshed.history_ref],['profile',refreshed.profile_ref]].filter(([,ref])=>ref).map(async([key,ref])=>{
+              const data=await json(ref.path,ref.sha256);if(!M.samePerson(data,player))throw new Error('保存資料の本人が違います');checked[key]=data;
+            }));
+            Object.assign(player,refreshed);Object.assign(active,checked);
+          }
+        }
+        active.loading=false;if(selected!==active)return;
+        $('profile-refresh').textContent='保存済みを再読込';draw();
+        $('profile-status').textContent=active.stock||active.profile||player.last_card?
+          '楽天の出走表と保存済み成績を表示しています。新しい取得結果は公開後に反映します。':
+          'この選手の保存済み成績はまだありません。次回の取得結果をお待ちください。';
+        return;
+      }
+      if(!force&&profiles.has(player.player_id)){
+        active.profile=profiles.get(player.player_id);active.loading=false;
+        updatePlayerMetadata(player,active.profile);
+        if(selected===active){draw();$('profile-status').textContent='このセッションで確認済みの公式プロフィールを表示しています。';}
+        return;
+      }
+      const url=new URL(config.endpoint);
       url.searchParams.set('player_id',player.player_id);
       const source=player.counts?.source_url||player.last_card?.source_url;
       if(source&&/^https:\/\/keirin\.kdreams\.jp\/[a-z]+\/racedetail\/\d{16}\/$/.test(source)){
@@ -186,7 +207,8 @@
       draw();$('profile-status').textContent='KEIRIN.JPの最新公開プロフィールを確認しました。レース日が未照合の履歴は走順のみを表示しています。';
     }catch{
       active.loading=false;if(selected!==active)return;draw();
-      $('profile-status').textContent=active.profile||active.stock?'公式の再確認に失敗しました。保存済みの成績・確認済みの決まり手を表示しています。':'公式を読み込めません。公式プロフ・エンジョイのリンクから確認できます。';
+      $('profile-status').textContent=sourcePolicy==='kdreams'?'保存済み資料の再読込に失敗しました。表示済みの成績を保持しています。':
+        active.profile||active.stock?'公式の再確認に失敗しました。保存済みの成績・確認済みの決まり手を表示しています。':'公式を読み込めません。公式プロフ・エンジョイのリンクから確認できます。';
     }
   }
   async function choose(player){
@@ -198,7 +220,7 @@
       const data=await json(ref.path,ref.sha256);if(!M.samePerson(data,player))throw new Error('保存資料の本人が違います');active[key]=data;if(current===token)draw();
     }));
     if(current!==token)return;
-    $('profile-status').textContent='保存済み成績を表示し、公式プロフィールを確認しています…';draw();latest(active);
+    $('profile-status').textContent='保存済み成績を確認しています…';draw();latest(active);
   }
   function search(chooseExact=true){
     const query=$('rider-query').value.trim();browse.page=0;
@@ -216,7 +238,7 @@
   }
   $('rider-search').addEventListener('submit',event=>{event.preventDefault();clearTimeout(queryTimer);search();});
   $('rider-query').addEventListener('input',()=>{clearTimeout(queryTimer);queryTimer=setTimeout(()=>search(),250);});
-  $('profile-refresh').addEventListener('click',()=>{if(selected){$('profile-status').textContent='公式プロフィールを確認しています…';latest(selected,true);}});
+  $('profile-refresh').addEventListener('click',()=>{if(selected){$('profile-status').textContent='保存済み資料を確認しています…';latest(selected,true);}});
   $('rider-json').addEventListener('click',()=>download(false));$('rider-csv').addEventListener('click',()=>download(true));
   $('directory-back').addEventListener('click',()=>showDirectory());
   $('show-all').addEventListener('click',()=>{browse={region:'',role:'',sorts:[],all:true,page:0};showDirectory(true);});

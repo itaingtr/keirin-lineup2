@@ -5,7 +5,7 @@ meetings belong to JKA identities, not car numbers, races, or calendar pages.
 """
 from copy import deepcopy
 import hashlib
-import json
+import json,os
 from pathlib import Path
 import re
 
@@ -59,9 +59,13 @@ def save_player(site,index,player,meetings,*,checked=(),pending=()):
     payload=encode(body).encode();digest=hashlib.sha256(payload).hexdigest()
     relative=PREFIX+'/'+identifier+'/'+digest+'.json'
     _write_immutable(Path(site)/relative,payload)
+    prior=index['players'].get(identifier)
+    supplemental=(deepcopy(prior.get('kdreams_contexts',[]))
+                  if prior is not None and person(prior)==person(player) else [])
     index['players'][identifier]={'player_id':identifier,'name':name,'period':int(period),
         'path':relative,'sha256':digest,'checked_contexts':sorted(set(checked)),
         'pending_contexts':sorted(set(pending)-set(checked))}
+    if supplemental:index['players'][identifier]['kdreams_contexts']=supplemental
     return index['players'][identifier]
 
 def _bootstrap(site,index):
@@ -231,7 +235,8 @@ def ensure(site,card,races,run_key,*,allow_missing_previous=False):
                 temporary={'players':{}}
                 ref=save_player(site,temporary,player,view)
             else:ref=entry
-            needs=ctx not in checked
+            active_checked=(entry.get('kdreams_contexts',[]) if os.environ.get('KEIRIN_SOURCE_POLICY')=='kdreams' else checked)
+            needs=ctx not in active_checked or fallback is not None
             pending+=int(needs)
             base={'no':player['no'],'name':name,'period':int(period),'player_id':identifier}
             players.append({**base,'history_ref':{k:ref[k] for k in ('path','sha256')},'pending':needs})
@@ -239,7 +244,8 @@ def ensure(site,card,races,run_key,*,allow_missing_previous=False):
         output.append({'source_url':race['source'],'players':players})
         full.append({'source_url':race['source'],'players':full_players})
     providers=sorted({m.get('provider','keirin.jp') for r in full for p in r['players'] for m in p['meetings']})
-    data={'schema_version':1,'provider':'mixed' if 'kdreams' in providers else 'keirin.jp',
+    provider='kdreams' if providers==['kdreams'] else 'mixed' if 'kdreams' in providers else 'keirin.jp'
+    data={'schema_version':1,'provider':provider,
           'history_storage':'rider-master','target_date':card['target_date'],'source_providers':providers,'races':output}
     from ten_preview import validate,summary
     complete={**data,'races':full};validate(complete,card['html']);data['summary']={**summary(complete),'pending_riders':pending}
@@ -306,13 +312,14 @@ def export_daily(site,output,page,day):
     destination.parent.mkdir(parents=True,exist_ok=True);destination.write_text(encode(data))
     return page,{'data_path':relative,'target_date':data['target_date'],**data['summary']}
 
-def refresh_subset(site,races):
+def refresh_subset(site,races,*,provider='keirin.jp'):
     index=read_index(site);selected=[]
     for race in races:
         ctx=context(race);members=[]
         for player in race['players']:
             entry=index['players'].get(person(player)[0])
-            if not entry or person(entry)!=person(player) or ctx not in entry.get('checked_contexts',[]):members.append(player)
+            field='kdreams_contexts' if provider=='kdreams' else 'checked_contexts'
+            if not entry or person(entry)!=person(player) or ctx not in entry.get(field,[]):members.append(player)
         if members:selected.append({**race,'players':members})
     return selected
 
@@ -347,6 +354,38 @@ def apply_official(site,data,races):
                 continue
             checked=(entry.get('checked_contexts',[]) if same else [])+[ctx]
             current=save_player(site,index,player,merged,checked=checked,pending=[])
+            changed=changed or current!=entry
+    if changed:(site/PREFIX/'current.json').write_text(encode(index))
+    return changed
+
+
+def apply_kdreams(site,data,races):
+    """Append observed K meetings without claiming an official ten-meeting check."""
+    require(data.get('provider')=='kdreams','K history refresh needs actual K observations')
+    require(identity_digest(data['races'],history=True)==identity_digest(races),'K history identities differ')
+    from ten_preview import validate
+    page='const races='+json.dumps(races,ensure_ascii=False,separators=(',',':'))+';\nconst body='
+    validate(data,page)
+    site=Path(site);index=read_index(site);changed=False
+    receipts={s['url']:s for s in data.get('sources',[]) if s.get('provider')=='kdreams' and s.get('kind')=='previous_meetings'}
+    for race in data['races']:
+        require(race['source_url'] in receipts,'K history source observation missing')
+        ctx=context(race)
+        for player in race['players']:
+            identifier=person(player)[0];entry=index['players'].get(identifier)
+            same=entry is not None and person(entry)==person(player)
+            old=read_player(site,entry)['meetings'] if same else []
+            newer=_previous_meetings(player)
+            for meeting in newer:meeting['rank_source']=deepcopy(receipts[race['source_url']])
+            try:merged=merge_meetings(old,newer)
+            except HistoryConflict as error:
+                print('K HISTORY RIDER PENDING',identifier,ctx,str(error),flush=True)
+                continue
+            checked=entry.get('checked_contexts',[]) if same else []
+            pending=entry.get('pending_contexts',[]) if same else []
+            current=save_player(site,index,player,merged,checked=checked,pending=pending+[ctx])
+            if not player.get('unavailable_meetings'):
+                current['kdreams_contexts']=sorted(set(current.get('kdreams_contexts',[])+[ctx]))
             changed=changed or current!=entry
     if changed:(site/PREFIX/'current.json').write_text(encode(index))
     return changed

@@ -14,6 +14,11 @@ const root=path.resolve(process.argv[2]||'public');
       let fail=false,delayed=false,zeroBack=false;const errors=[];
       await context.route('**/*',async route=>{
         const url=new URL(route.request().url());
+        if(url.pathname.endsWith('/profile-config.json')){
+          // This legacy-profile contract remains isolated from the deployed
+          // K-only stock policy, which has its own no-source-read test.
+          return route.fulfill({contentType:'application/json',body:JSON.stringify({endpoint:'https://profile.test/rider-profile',anon_key:'public-test-key'})});
+        }
         if(url.pathname.endsWith('/rider-profile')){
           assert.equal(route.request().method(),'GET');
           if(fail)return route.fulfill({status:502,contentType:'application/json',body:'{}'});

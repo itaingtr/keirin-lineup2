@@ -157,9 +157,18 @@ const activeWindows=[];
     assert.ok(actions[0].classList.contains('video-link'));assert.ok(actions[1].classList.contains('result-link'));assert.ok(actions[2].classList.contains('live-link'));
     const result=new URL(actions[1].href);assert.equal(result.origin,'https://keirin.kdreams.jp');assert.equal(result.pathname,race.commentKey);assert.equal(result.searchParams.get('pageType'),'showResult');assert.equal(actions[1].target,'_self');
     for(const player of race.players){
-     const car=row.querySelector('.condition-car[data-player-id="'+player.playerId+'"]');assert.ok(car);assert.equal(car.type,'button');assert.equal(car.textContent,String(player.no));
-     assert.equal(car.dataset.raceId,String(race.race).padStart(2,'0')+race.venueCode+day);
-     const today=car.closest('.rider').querySelector('.condition-today');assert.ok(today);assert.equal(today.textContent,'');
+     const identified=/^\d{1,12}$/.test(player.playerId||'');
+     const car=identified?row.querySelector('.condition-car[data-player-id="'+player.playerId+'"]'):
+       [...row.querySelectorAll('.rider .car')].find(element=>element.textContent===String(player.no));
+     assert.ok(car);assert.equal(car.textContent,String(player.no));
+     const today=car.closest('.rider').querySelector('.condition-today');
+     if(identified){
+      assert.equal(car.type,'button');assert.equal(car.dataset.raceId,String(race.race).padStart(2,'0')+race.venueCode+day);
+      assert.ok(today);assert.equal(today.textContent,'');
+     }else{
+      assert.equal(player.identityPending,true);assert.equal(car.tagName,'SPAN');assert.equal(car.classList.contains('condition-car'),false);
+      assert.equal(car.hasAttribute('data-player-id'),false);assert.equal(today,null);
+     }
      if(usesRiderAppearance){
       const rider=car.closest('.rider'),period=rider.querySelector('.period'),s=rider.querySelector('.recent-s');
       if(riderDetails){
@@ -181,10 +190,12 @@ const activeWindows=[];
       assert.equal(s.textContent,usesOfficial&&player.stats[0]===0?'':String(player.stats[0]));
       const back=rider.querySelector('.stats').firstElementChild;assert.ok(back.classList.contains('stat-b')||back.classList.contains('stat-b-zero'));assert.equal(back.textContent,String(player.stats[1]));
       assert.equal(window.getComputedStyle(back).fontSize,'10px');assert.equal(window.getComputedStyle(back).fontWeight,'400');
-      const conditionStyle=window.getComputedStyle(today);
-      assert.equal(conditionStyle.fontSize,'8px');
-      assert.equal(conditionStyle.fontWeight,purpleConditions?'850':'400');
-      assert.equal(conditionStyle.color,purpleConditions?'rgb(123, 44, 191)':'rgb(211, 47, 47)');
+      if(identified){
+       const conditionStyle=window.getComputedStyle(today);
+       assert.equal(conditionStyle.fontSize,'8px');
+       assert.equal(conditionStyle.fontWeight,purpleConditions?'850':'400');
+       assert.equal(conditionStyle.color,purpleConditions?'rgb(123, 44, 191)':'rgb(211, 47, 47)');
+      }
       for(const flag of rider.querySelectorAll('.meeting-back')){assert.equal(window.getComputedStyle(flag).fontSize,wideRiders?'6px':'8px');assert.equal(window.getComputedStyle(flag).fontWeight,'400');}
       for(const timing of rider.querySelectorAll('.meeting-time'))assert.equal(window.getComputedStyle(timing).fontSize,'8px');
      }

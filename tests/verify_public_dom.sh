@@ -16,6 +16,7 @@ node tests/test_race_results.cjs
 node tests/test_race_result_payouts.cjs
 node tests/test_compact_navigation.cjs
 node tests/test_daily_results.cjs "$public_dir" 20261114
+node tests/test_rider_search_stock.cjs
 
 data_path() {
   python3 - "$report" "$1" "$2" <<'PY'

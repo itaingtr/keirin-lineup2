@@ -1,6 +1,8 @@
 from copy import deepcopy
 import json
 from pathlib import Path
+import re
+import subprocess
 import sys
 import unittest
 
@@ -8,11 +10,54 @@ sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
 from export_pages import public_html
 from published_card import parse_page
 from rider_features import rider_appearance
+from rider_features import rider_features
+from rider_identities import collect_identities
+from render_races import render,validate
 
 ROOT=Path(__file__).parents[1]
 
 
 class RiderFeaturesTests(unittest.TestCase):
+    def optional_page(self,known=True):
+        dataset={'schema_version':1,'provider':'kdreams','target_date':'2026-12-31','expected_races':1,
+                 'races':[{'venue':'高知','race':6,'source':'https://keirin.kdreams.jp/kochi/racedetail/7420261231010006/',
+                           'race_type':'Ｓ級予選','grade_code':2,'start_time':'15:23','lineup':'12/3',
+                           'players':[{'no':number,'name':'選手'+str(number),'score':100.25,'period':110+number,
+                                       'mark':'','stats':[1,2,3,4,5,6],
+                                       **({'player_id':'015101'} if number==1 and known else {})}
+                                      for number in (1,2,3)]}]}
+        identities=collect_identities(validate(dataset)[1],'2026-12-31','2026-12-30T12:00:00+00:00',allow_unidentified=True)
+        return rider_features(render(dataset),'20261231',identities)
+
+    def test_unregistered_rider_has_normal_car_and_no_shared_condition_key(self):
+        page,races=self.optional_page()
+        self.assertEqual(len(races[0]['players']),3)
+        self.assertEqual(races[0]['players'][0]['playerId'],'015101')
+        self.assertNotIn('playerId',races[0]['players'][1])
+        self.assertTrue(races[0]['players'][1]['identityPending'])
+        functions='\n'.join(re.search(r'function '+name+r'\([^\n]*\{[\s\S]*?\n\}',page)[0]
+                            for name in ('meetingMarkup','riderMarkup'))
+        code=r'''
+const vm=require('node:vm'),input=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+const context={escapeHtml:String,conditionRaceId:()=> '067420261231',conditionDate:'2026-12-31'};
+vm.createContext(context);vm.runInContext(input.functions,context);
+process.stdout.write(JSON.stringify(input.race.players.map(p=>context.riderMarkup(p.no,input.race))));
+'''
+        result=subprocess.run(['node','-e',code],input=json.dumps({'functions':functions,'race':races[0]}),
+                              text=True,capture_output=True,check=True,timeout=10)
+        known,unknown,_=json.loads(result.stdout)
+        self.assertIn('condition-car',known)
+        self.assertIn('data-player-id="015101"',known)
+        self.assertIn('class="car c2"',unknown)
+        self.assertNotIn('condition-car',unknown)
+        self.assertNotIn('data-player-id',unknown)
+        self.assertNotIn('condition-today',unknown)
+
+    def test_all_unregistered_roster_omits_empty_condition_reader(self):
+        page,races=self.optional_page(known=False)
+        self.assertEqual(len(races[0]['players']),3)
+        self.assertNotRegex(page,r'<script[^>]+rider-condition\.js')
+
     def test_s_moves_only_for_new_appearance_without_changing_race_data(self):
         directory=ROOT/'site/line20261102.html'
         source=(directory/'index.html').read_text()

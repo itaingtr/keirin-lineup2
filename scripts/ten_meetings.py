@@ -206,6 +206,7 @@ def repair_high_grades(data,races,target,client=None):
     matching entry sequence permits assigning those starts exact dates/links.
     A mismatch preserves the observed ranks and removes every guessed link.
     """
+    require(os.environ.get('KEIRIN_SOURCE_POLICY')!='kdreams','K-only source policy forbids official high-grade reads')
     require(data.get('schema_version')==1 and data.get('provider')==PROVIDER
             and data.get('target_date')==target,'High-grade repair date/provider differs')
     require(identity_digest(data['races'],history=True)==identity_digest(races),
@@ -274,6 +275,7 @@ def repair_high_grades(data,races,target,client=None):
 
 def collect(races,target,read=None,client=None,known=None):
     """Collect current riders' last ten completed official meetings, oldest first."""
+    require(os.environ.get('KEIRIN_SOURCE_POLICY')!='kdreams','K-only source policy forbids official profile reads')
     actual=date.fromisoformat(target);read=read or ProfileReader();client=client or OfficialClient()
     require(races,'Empty ten-meeting preview card')
     output=[];sources=[];profiles={};entries={};failed_entries=set()

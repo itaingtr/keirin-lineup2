@@ -37,7 +37,7 @@ class RiderSearchTests(unittest.TestCase):
             self.assertIn('./search.js?v=',public_page)
             self.assertEqual((output/'daily-results/entries.html').read_bytes(),(ROOT/'site/daily-results/index.html').read_bytes())
             config=json.loads((output/'daily-results/profile-config.json').read_text())
-            self.assertTrue(config['endpoint'].endswith('/rider-profile'))
+            self.assertEqual(config,{'source_policy':'kdreams'})
 
     def test_saved_profile_details_bind_only_to_the_exact_card_person(self):
         with tempfile.TemporaryDirectory() as temporary:

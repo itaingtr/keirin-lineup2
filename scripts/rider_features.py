@@ -44,11 +44,17 @@ def rider_features(page, day, identities):
     target=day[:4]+'-'+day[4:6]+'-'+day[6:]
     races=parse_page(page)
     validate_identities(identities,races,target)
+    optional=identities.get('schema_version')==2
     mapped={row['source_url']:{p['no']:p['player_id'] for p in row['players']}
             for row in identities['races']}
     for race in races:
         for player in race['players']:
-            player['playerId']=mapped[race['source']][player['no']]
+            identifier=mapped[race['source']][player['no']]
+            if optional and identifier is None:
+                player.pop('playerId',None)
+                player['identityPending']=True
+            else:
+                player['playerId']=identifier
     page=re.sub(r'const races=(.*);\nconst body=',lambda _: 'const races='+script_json(races)+';\nconst body=',page,count=1)
     old="function liveUrl(r){ return 'https://www.winticket.jp/keirin/'+r.venueSlug+'/live'; }"
     new="""const conditionDate='"""+target+"""';
@@ -66,9 +72,16 @@ function liveUrl(r){return 'https://keirin.kdreams.jp/stadium/live/?'+new URLSea
     old='''<span class="car c'+n+(contestPosition?' contest-'+contestPosition:'')+'">'+n+'</span>'''
     new='''<button type="button" class="car condition-car c'+n+(contestPosition?' contest-'+contestPosition:'')+'" data-race-id="'+conditionRaceId(r)+'" data-player-id="'+p.playerId+'" data-race-date="'+conditionDate+'" data-player-name="'+escapeHtml(p.name)+'" aria-label="'+escapeHtml(p.name+'の調子を変更')+'" title="押す順番は1〜5、-2、-1、0。0は表示なし">'+n+'</button>'''
     if page.count(old)!=1:raise ValueError('Rider car renderer is missing')
-    page=page.replace(old,new,1)
+    if optional:
+        known="'"+new+"'"
+        pending="'"+old.replace('">', '" title="選手登録番号を確認中">',1)+"'"
+        page=page.replace(old,"'+(p.playerId?"+known+":"+pending+")+'",1)
+    else:
+        page=page.replace(old,new,1)
     old="+meetingMarkup(p,r)+'</div>'"
     new="""+meetingMarkup(p,r)+'<span class="condition-today" data-race-id="'+conditionRaceId(r)+'" data-player-id="'+p.playerId+'" data-race-date="'+conditionDate+'" aria-label="今日の調子" role="status"></span></div>'"""
+    if optional:
+        new="""+meetingMarkup(p,r)+(p.playerId?'<span class="condition-today" data-race-id="'+conditionRaceId(r)+'" data-player-id="'+p.playerId+'" data-race-date="'+conditionDate+'" aria-label="今日の調子" role="status"></span>':'')+'</div>'"""
     if page.count(old)!=1:raise ValueError('Current condition position is missing')
     page=page.replace(old,new,1)
     old='''<div class="meeting-result" data-meeting-day="'+day+'"><a class="meeting-order"'''
@@ -81,7 +94,8 @@ function liveUrl(r){return 'https://keirin.kdreams.jp/stadium/live/?'+new URLSea
     page=page.replace(old,new,1)
     page=page.replace('/comments.js?', '/comments-passphrase.js?')
     page=page.replace('</head>','<link rel="stylesheet" href="/keirin-lineup2/rider-condition.css?v=20261102-original-lineup"></head>',1)
-    page=page.replace('</body>','<script src="/keirin-lineup2/rider-condition.js?v=20261102-signed" defer></script></body>',1)
+    if any(player.get('playerId') for race in races for player in race['players']):
+        page=page.replace('</body>','<script src="/keirin-lineup2/rider-condition.js?v=20261102-signed" defer></script></body>',1)
     if day>=APPEARANCE_CUTOVER:page=rider_appearance(page)
     if day>='20261211':
         page=page.replace('</head>',PURPLE_CONDITION_STYLE+'</head>',1)

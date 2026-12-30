@@ -208,7 +208,7 @@ def _history_layers(site,output,page,day,*,allow_missing=False):
     for label,reader in (('previous',daily_previous_page),('ten',export_daily)):
         try:
             page,data=reader(site,output,page,day)
-        except (ValueError,FileNotFoundError) as error:
+        except (ValueError,FileNotFoundError,KeyError) as error:
             if not allow_missing:raise
             print('OPTIONAL HISTORY UNAVAILABLE',label,day,type(error).__name__,str(error),flush=True)
             data=None

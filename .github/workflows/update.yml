@@ -23,6 +23,8 @@ permissions:
 concurrency:
   group: keirin-lineup2-update
   cancel-in-progress: false
+env:
+  KEIRIN_SOURCE_POLICY: kdreams
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -37,7 +39,7 @@ jobs:
       - name: Validate the independent collector and public export
         if: inputs.mode != 'frontend'
         run: |
-          python3 -m unittest discover -s tests -v
+          KEIRIN_SOURCE_POLICY= python3 -m unittest discover -s tests -v
           node --check tests/test_pages.cjs
       - name: Prepare the requested update without a database write
         id: update

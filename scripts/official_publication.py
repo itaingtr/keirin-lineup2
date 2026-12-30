@@ -20,7 +20,8 @@ from render_races import validate
 from rider_identities import collect_identities, validate_identities
 from update_publication import git, morning_recovery_date, publish_feed, requested_mode
 from venues import identity
-from keirin_jp_provider import enrich_cards, check_url as check_official_url, program_url
+from keirin_jp_provider import check_url as check_official_url, program_url
+from kdreams_identity import enrich_cards
 from kdreams_history import enrich_start_flags, fill_missing_results
 from rider_details import collect_details, details_from_dataset, stage_details, validate_details
 from lineup_refresh import refresh_lineups
@@ -153,9 +154,11 @@ def build_card(dataset, checked_at, known_dates=()):
                   'players': [{'no': p['no'], 'name': p['name'], 'period': p['period'], 'mark': p['mark']}
                               for p in r['players']]} for r in races]}
     validate_marks(marks, races, target)
-    # All IDs must have been independently verified on the official entry list.
-    # collect_identities rejects absent official IDs instead of contacting WINTICKET.
-    identities = collect_identities(races, target, checked_at)
+    # Entry cards do not depend on an available registration provider. Keep
+    # verified stable IDs, but never invent one or hide the rest of a race.
+    partial_ids = dataset.get('source_policy') == 'kdreams' and target >= '2026-12-31'
+    identities = collect_identities(races, target, checked_at,
+                                    **({'allow_unidentified': True} if partial_ids else {}))
     for row in identities['races']:
         row['observed_at'] = observed[row['source_url']]
     validate_identities(identities, races, target)
@@ -166,6 +169,10 @@ def build_card(dataset, checked_at, known_dates=()):
     card['assets']['rider-details.json']=encode(details)
     card['summary']['source_providers'] = sorted(providers)
     card['summary']['card_first_pipeline'] = 1
+    if partial_ids:
+        card['summary']['source_policy'] = 'kdreams'
+        card['summary']['pending_identities'] = len(dataset.get('pending_identities', []))
+        card['registration_bindings'] = dataset.get('registration_bindings', [])
     card['pending_races'] = dataset.get('pending_races', {})
     card['sources'] = dataset.get('sources',[])
     card['history_sources'] = history_sources
@@ -228,10 +235,8 @@ def collect_candidate(ref, collection_date, mode, saved_card, saved_races):
     from kdreams_provider import collect_cards
 
     dataset = collect_cards(collection_date.isoformat())
-    if mode == 'history':
-        dataset = enrich_start_flags(enrich_cards(dataset))
-    else:
-        dataset = enrich_cards(dataset, include_history=False)
+    dataset = enrich_cards(dataset)
+    dataset['source_policy'] = 'kdreams'
     pending = dataset.get('pending_races', {})
     if pending and saved_card.get('target_date') == dataset['target_date']:
         for old in saved_races:

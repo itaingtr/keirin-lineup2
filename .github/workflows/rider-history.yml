@@ -12,6 +12,8 @@ permissions:
 concurrency:
   group: keirin-lineup2-rider-history
   cancel-in-progress: false
+env:
+  KEIRIN_SOURCE_POLICY: kdreams
 jobs:
   refresh:
     runs-on: ubuntu-latest

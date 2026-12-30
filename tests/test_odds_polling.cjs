@@ -5,7 +5,9 @@ const compact=Boolean(process.argv[2]),publicDir=compact?path.resolve(process.ar
 const reader=fs.readFileSync(compact?path.join(publicDir,'odds-current-compact.js'):path.join(root,'site/odds-current.js'),'utf8');
 const comparison=fs.readFileSync(compact?path.join(publicDir,'odds-comparison-compact.js'):path.join(root,'site/odds-comparison.js'),'utf8');
 const pause=()=>new Promise(resolve=>setTimeout(resolve,35));
-const realNow=Date.now();
+// Exercise polling within one race day even when CI runs near JST midnight.
+// The separate evening/future cases below check the day boundary explicitly.
+const realNow=Date.parse('2026-12-31T12:00:00+09:00');
 const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(realNow));
 const races=[1,2,3].map(n=>({source:'https://keirin.kdreams.jp/aomori/racedetail/122020010101000'+n+'/',players:[1,2,3].map(no=>({no,name:'選手'+no}))}));
 function feed(offset=0,age=0){

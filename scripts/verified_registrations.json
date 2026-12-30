@@ -1,7 +1,144 @@
 [
-  {"name":"栗本尚宗","period":113,"player_id":"015258","source":"https://www.keirin.jp/pc/racerprofile?snum=015258"},
-  {"name":"小笠原匠海","period":129,"player_id":"015975","source":"https://www.keirin.jp/pc/racerprofile?snum=015975"},
-  {"name":"黒瀬浩太郎","period":123,"player_id":"015730","source":"https://www.keirin.jp/pc/racerprofile?snum=015730"},
-  {"name":"池野健太","period":109,"player_id":"015116","source":"https://www.keirin.jp/pc/racerprofile?snum=015116"},
-  {"name":"大野悟郎","period":83,"player_id":"013593","source":"https://www.keirin.jp/pc/racerprofile?snum=013593"}
+  {
+    "name": "栗本尚宗",
+    "period": 113,
+    "player_id": "015258",
+    "source": "https://www.keirin.jp/pc/racerprofile?snum=015258"
+  },
+  {
+    "name": "小笠原匠海",
+    "period": 129,
+    "player_id": "015975",
+    "source": "https://www.keirin.jp/pc/racerprofile?snum=015975"
+  },
+  {
+    "name": "黒瀬浩太郎",
+    "period": 123,
+    "player_id": "015730",
+    "source": "https://www.keirin.jp/pc/racerprofile?snum=015730"
+  },
+  {
+    "name": "池野健太",
+    "period": 109,
+    "player_id": "015116",
+    "source": "https://www.keirin.jp/pc/racerprofile?snum=015116"
+  },
+  {
+    "name": "大野悟郎",
+    "period": 83,
+    "player_id": "013593",
+    "source": "https://www.keirin.jp/pc/racerprofile?snum=013593"
+  },
+  {
+    "name": "巴直也",
+    "period": 101,
+    "player_id": "014867",
+    "source": "https://www.chariloto.com/keirin_athletes/14867",
+    "observed_at": "2026-12-30T14:09:31Z"
+  },
+  {
+    "name": "宇佐見優介",
+    "period": 115,
+    "player_id": "015331",
+    "source": "https://www.chariloto.com/keirin_athletes/15331",
+    "observed_at": "2026-12-30T14:09:31Z"
+  },
+  {
+    "name": "篠原忍",
+    "period": 91,
+    "player_id": "014145",
+    "source": "https://www.chariloto.com/keirin_athletes/14145",
+    "observed_at": "2026-12-30T14:09:31Z"
+  },
+  {
+    "name": "小笠原一真",
+    "period": 123,
+    "player_id": "015685",
+    "source": "https://www.chariloto.com/keirin_athletes/15685",
+    "observed_at": "2026-12-30T14:09:31Z"
+  },
+  {
+    "name": "古賀勝大",
+    "period": 115,
+    "player_id": "015365",
+    "source": "https://www.chariloto.com/keirin_athletes/15365",
+    "observed_at": "2026-12-30T14:09:31Z"
+  },
+  {
+    "name": "北野武史",
+    "period": 78,
+    "player_id": "013199",
+    "source": "https://www.chariloto.com/keirin_athletes/13199",
+    "observed_at": "2026-12-30T14:09:31Z"
+  },
+  {
+    "name": "金子貴志",
+    "period": 75,
+    "player_id": "012972",
+    "source": "https://www.chariloto.com/keirin_athletes/12972",
+    "observed_at": "2026-12-30T14:09:31Z"
+  },
+  {
+    "name": "西村豊",
+    "period": 84,
+    "player_id": "013640",
+    "source": "https://www.chariloto.com/keirin_athletes/13640",
+    "observed_at": "2026-12-30T14:09:31Z"
+  },
+  {
+    "name": "藏本徹二",
+    "period": 111,
+    "player_id": "015193",
+    "source": "https://www.chariloto.com/keirin_athletes/15193",
+    "observed_at": "2026-12-30T14:09:31Z"
+  },
+  {
+    "name": "志田愛希飛",
+    "period": 125,
+    "player_id": "015821",
+    "source": "https://www.chariloto.com/keirin_athletes/15821",
+    "observed_at": "2026-12-30T14:09:31Z"
+  },
+  {
+    "name": "柳谷崇",
+    "period": 87,
+    "player_id": "013885",
+    "source": "https://www.chariloto.com/keirin_athletes/13885",
+    "observed_at": "2026-12-30T14:09:40Z"
+  },
+  {
+    "name": "中村良二",
+    "period": 81,
+    "player_id": "013445",
+    "source": "https://www.chariloto.com/keirin_athletes/13445",
+    "observed_at": "2026-12-30T14:09:40Z"
+  },
+  {
+    "name": "金ヶ江勇気",
+    "period": 111,
+    "player_id": "015208",
+    "source": "https://www.chariloto.com/keirin_athletes/15208",
+    "observed_at": "2026-12-30T14:09:40Z"
+  },
+  {
+    "name": "吉田茂生",
+    "period": 98,
+    "player_id": "014672",
+    "source": "https://www.chariloto.com/keirin_athletes/14672",
+    "observed_at": "2026-12-30T14:09:40Z"
+  },
+  {
+    "name": "半田誠",
+    "period": 123,
+    "player_id": "015751",
+    "source": "https://www.chariloto.com/keirin_athletes/15751",
+    "observed_at": "2026-12-30T14:09:40Z"
+  },
+  {
+    "name": "日野博幸",
+    "period": 103,
+    "player_id": "014954",
+    "source": "https://www.chariloto.com/keirin_athletes/14954",
+    "observed_at": "2026-12-30T14:09:40Z"
+  }
 ]

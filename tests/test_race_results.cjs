@@ -30,6 +30,12 @@ async function boot({all=false,reply=payload,fail=false}={}){
  dom.window.eval('var races='+JSON.stringify(races)+';'+fs.readFileSync(path.join(project,'site/race-results.js'),'utf8'));
  dom.window.eval(fs.readFileSync(path.join(project,'site/all-results-nav.js'),'utf8'));
  await pause();
+ if(all){
+  // All-results uses a bounded queue. Do not close its document while the
+  // remaining responses are still rendering on a busy CI runner.
+  for(let attempt=0;attempt<50&&(reads<races.length||active);attempt++)await pause();
+  assert.equal(reads,races.length);assert.equal(active,0);
+ }
  return {dom,document:dom.window.document,reads:()=>reads,configReads:()=>configReads,maxActive:()=>maxActive};
 }
 (async()=>{
