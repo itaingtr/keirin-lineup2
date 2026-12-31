@@ -23,6 +23,7 @@
    }
    for(const table of row.querySelectorAll('.race-result-table:not([data-condition-columns])')){
     table.dataset.conditionColumns='true';
+    const rankHead=table.querySelector('.race-result-head-rank');if(rankHead)rankHead.textContent='着';
     const col=document.createElement('col');col.className='race-result-col-condition';
     table.querySelector('.race-result-col-name')?.after(col);
     const head=document.createElement('th');head.className='race-result-head-condition';head.textContent='調';head.title='共有の調子';
