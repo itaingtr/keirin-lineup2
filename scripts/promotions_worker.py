@@ -1,7 +1,6 @@
-"""Collect class-transition metadata from public private-operator profiles."""
-import argparse
+"""Use the verified public directory and K Dreams; no legacy provider retry."""
 from pathlib import Path
-from promotions import collect
-from published_card import parse_page
-p=argparse.ArgumentParser(description=__doc__);p.add_argument('--site',type=Path,default=Path('site'));args=p.parse_args()
-collect(args.site,parse_page((args.site/'index.html').read_text()))
+import subprocess
+root=Path(__file__).resolve().parents[1]
+for command in (['node','scripts/collect_promotions_alpha.cjs'],['python3','scripts/promotion_scores_kdreams.py','/tmp/verified-promotions.json'],['python3','scripts/import_promotions.py','/tmp/verified-promotions.json']):
+    subprocess.run(command,cwd=root,check=True)

@@ -34,7 +34,7 @@ for person in records:
   if any(not e.get('score') and 0<=(date.fromisoformat(e['date'])-start).days<=7 for e in person['events']):
    first_dates.append({'date':start.isoformat(),'venue':race['venue'],'needs_previous_a':True})
  for first in first_dates:
-  day=date.fromisoformat(first['date']);candidates=[e for e in person['events'] if abs((date.fromisoformat(e['date'])-day).days)<=180]
+  day=date.fromisoformat(first['date']);candidates=[e for e in person['events'] if -7<=(day-date.fromisoformat(e['date'])).days<=180]
   if not candidates:continue
   event=min(candidates,key=lambda e:abs((date.fromisoformat(e['date'])-day).days))
   if event.get('score'):continue

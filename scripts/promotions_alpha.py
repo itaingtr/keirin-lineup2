@@ -17,12 +17,12 @@ def parse(html,person,url):
         if h.tag not in ('h2','h3','h4'):continue
         value=compact_text(h.text())
         m=re.fullmatch(r'(\d{4})年(\d{1,2})月にA級からS級に昇級',value)
-        if m:
+        if m and int(m[2]) in (1,7):
             when=date(int(m[1]),int(m[2]),1).isoformat()
             events[when]={'date':when,'kind':'regular','from_class':'A級','to_class':'S級','score':None,'score_status':'unavailable'}
     for m in re.finditer(r'(\d{4})年(\d{1,2})月(\d{1,2})日からS級[12]班です\(A級[12]班から昇級\)',text):
         when=date(int(m[1]),int(m[2]),int(m[3])).isoformat()
-        events[when]={'date':when,'kind':'regular','from_class':'A級','to_class':'S級','score':None,'score_status':'unavailable'}
+        events[when]={'date':when,'kind':'regular' if int(m[2]) in (1,7) and int(m[3])==1 else 'special','from_class':'A級','to_class':'S級','score':None,'score_status':'unavailable'}
     term={}
     for h in doc.find_all('h2'):
         if compact_text(h.text())!='前期の級班':continue
