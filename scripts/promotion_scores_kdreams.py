@@ -25,7 +25,7 @@ def previous_a(doc,person):
    i=indexes[0]
    if len(values)<=i+3:continue
    prior=compact(values[i+3].text());this=compact(values[i+2].text())
-   if 'A級' in prior and 'S級' not in prior and not values[i+2].find_all('li'):return True
+   if 'A級' in prior and 'S級' not in prior and not re.search(r'\d{1,2}/\d{1,2}',this):return True
  return False
 for person in records:
  first_dates=list(person.get('first_s_dates',[]));race=current.get(person['player_id'])
