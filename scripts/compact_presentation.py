@@ -19,7 +19,11 @@ def apply(page,day):
     count='''<span class="recent-s">'+(p.stats[0]===0?'':p.stats[0])+'</span>'''
     car='<button type="button" class="car condition-car'
     if page.count(count)!=1 or page.count(car)!=1:raise ValueError('Compact S-position renderer differs')
-    page=page.replace(count,'',1).replace(car,count+car,1)
+    page=page.replace(count,'',1)
+    conditional="'+(p.playerId?'"+car
+    # S is source data, independent of whether the car can save a condition.
+    if conditional in page:page=page.replace(conditional,count+conditional,1)
+    else:page=page.replace(car,count+car,1)
     page=re.sub(r'<body\b','<body data-history-layout="'+MARKER+'"',page,count=1)
     page=page.replace('選手名の下は期別、S、B、逃、捲、差、マの順です。',
                       'Sは競走得点と車番の間です。選手名の下は期別、B、逃、捲、差、マの順です。')
