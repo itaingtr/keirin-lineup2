@@ -4,11 +4,12 @@
  body[data-desktop-view="20261231"] main{margin-left:0;margin-right:0;max-width:none}
  body[data-desktop-view="20261231"] .compact-card-heading h1{margin-left:0;margin-right:0}
  body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap{width:714px;max-width:none}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap>table{width:714px;min-width:714px;max-width:714px}
  body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap #rows>tr,
- body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap #rows>tr.odds-open{grid-template-columns:36px 288px 340px;grid-template-rows:auto auto auto auto minmax(0,1fr);grid-template-areas:"venue race odds" "lineup lineup odds" "lineup lineup composer" "lineup lineup condition" "lineup lineup results";gap:10px 12px;align-items:start}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap #rows>tr.odds-open{grid-template-columns:48px 276px 340px;grid-template-rows:auto auto auto auto minmax(0,1fr);grid-template-areas:"venue race odds" "lineup lineup odds" "lineup lineup composer" "lineup lineup condition" "lineup lineup results";gap:10px 12px;align-items:start}
  body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap td.lineup-cell{display:contents}
  body[data-desktop-view="20261231"][data-desktop-all="true"] .lineup{grid-area:lineup;align-self:start;min-width:0}
- body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap td.race{width:288px;max-width:288px;gap:6px}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap td.race{width:276px;max-width:276px;gap:6px}
  body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap .video-actions{gap:4px;margin-left:auto}
  body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap .odds-cell{grid-area:odds;max-width:340px;justify-self:start;margin:0}
  body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap td.race-comment-cell{grid-area:composer;width:340px;max-width:340px;margin:0}

@@ -8,4 +8,6 @@ jobs:
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@v6
-      - run: python3 scripts/probe_enjoy_results.py
+      - run: |
+          npm install --prefix /tmp/enjoy-read --no-audit --no-fund playwright-core@1.62.1
+          NODE_PATH=/tmp/enjoy-read/node_modules node scripts/probe_enjoy_browser.cjs
