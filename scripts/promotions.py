@@ -116,16 +116,22 @@ def export(site,output,page,day):
     if day<'20261231':return page
     from published_card import parse_page
     from public_assets import publish_asset
+    supplement_path=Path(site)/PREFIX/'supplements.json'
+    supplements=json.loads(supplement_path.read_text())['players'] if supplement_path.exists() else {}
     index=read_index(site);data={};target=date.fromisoformat(day[:4]+'-'+day[4:6]+'-'+day[6:])
     previous_term=date(target.year if target.month>6 else target.year-1,1 if target.month>6 else 7,1).isoformat()
     current_term=date(target.year,7 if target.month>6 else 1,1).isoformat()
     for race in parse_page(page):
         for player in race['players']:
             identifier=player.get('playerId');entry=index['players'].get(identifier)
-            if not entry:continue
-            row=read_person(site,entry)
+            extra=supplements.get(identifier)
+            if not entry and not extra:continue
+            row=read_person(site,entry) if entry else {'player_id':identifier,'name':extra['name'],'period':extra['period'],'events':[],'class_history':[]}
+            if extra:
+                require((extra['name'],str(extra['period']))==(row['name'],str(row['period'])),'Supplement identity differs')
+                row=dict(row,events=row['events']+extra['events'])
             require((row['player_id'],compact_text(row['name']),str(row['period']))==(identifier,compact_text(player['name']),str(player['period'])),'Promotion display identity differs')
-            events=[e for e in row['events'] if e['date']<=target.isoformat()]
+            events=sorted([e for e in row['events'] if e['date']<=target.isoformat() or (e.get('score_race_date','99999999')<=day and e.get('score_status')=='first_s_entry')],key=lambda e:e['date'])
             classes=[h for h in row['class_history'] if h['date']<=previous_term]
             active=[h for h in row['class_history'] if h['date']<=target.isoformat()]
             currently_s=bool(active and active[-1]['class'].startswith('S'))
@@ -136,6 +142,7 @@ def export(site,output,page,day):
                 previous_a=term.get('current_class')=='S' and term.get('previous_class')=='A'
             elif term.get('current_start','9999')<current_term and any(e['date']==current_term for e in events):
                 previous_a=term.get('current_class')=='A'
+            if any(e['kind']=='special' and e['date']>=current_term for e in events):previous_a=True
             data[identifier]={'events':events,'previous_a':previous_a,'name':row['name'],'period':row['period']}
     content=encode(data).replace('<','\\u003c')
     url=publish_asset(output,'promotion-display.js',(Path(site)/'promotion-display.js').read_bytes())
