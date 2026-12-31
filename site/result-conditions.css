@@ -1,0 +1,9 @@
+body[data-result-conditions="true"] .race-result-car.condition-car{appearance:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;font-family:inherit}
+body[data-result-conditions="true"] .race-result-car.condition-car:focus-visible{outline:1px solid #155eef;outline-offset:1px}
+body[data-result-conditions="true"] .race-result-col-condition{width:1em}
+body[data-result-conditions="true"] .race-result-col-name,body[data-result-conditions="true"] .race-result-col-reason{width:5em}
+body[data-result-conditions="true"] .race-result-condition .condition-today{display:inline;font-size:8px;font-weight:850;color:#7b2cbf;line-height:inherit}
+body[data-result-conditions="true"] .race-result-condition .condition-today.is-positive{color:#c72e78}
+body[data-result-conditions="true"] .score-a-promotion{text-decoration:underline;text-underline-offset:2px}
+body[data-result-conditions="true"] .ten-promotion .ten-heading{font-size:5.5px;color:#155eef;white-space:nowrap}
+body[data-result-conditions="true"] .ten-promotion .ten-ranks{font-size:8px;color:#155eef;white-space:nowrap}

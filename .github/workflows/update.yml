@@ -118,6 +118,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HISTORY_DATE: ${{ steps.update.outputs.target_date }}
         run: gh workflow run update.yml --ref main -f mode=history -f date="$HISTORY_DATE"
+      - name: Verify class promotions for the new meeting after publication
+        if: steps.update.outputs.card_history_refresh == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run promotions.yml --ref main
       - name: Refresh missing shared rider histories in the background
         if: steps.update.outputs.history_refresh == 'true'
         env:

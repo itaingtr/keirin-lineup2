@@ -1,0 +1,32 @@
+name: Verify A to S promotions
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: keirin-lineup2-promotions
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Collect verified class dates and entry scores
+        run: python3 -u scripts/promotions_worker.py
+      - name: Append immutable profile facts against latest main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- site/promotions
+          if ! git diff --cached --quiet; then
+            git commit -m 'Append verified promotion source facts [skip ci]'
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+          gh workflow run update.yml --ref main -f mode=frontend

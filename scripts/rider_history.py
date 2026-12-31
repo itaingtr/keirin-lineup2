@@ -299,6 +299,12 @@ def export_daily(site,output,page,day):
         content=(Path(site)/name).read_bytes()
         from direct_replay import history_asset
         name,content=history_asset(name,content,day)
+        if day >= '20261231' and name.endswith('.js'):
+            script=content.decode().replace("['keirin.jp','mixed']", "['keirin.jp','kdreams','mixed']")
+            script=script.replace('const blank = 10 - player.meetings.length;', 'const entries=window.keirinPromotionSlots?.(player)||player.meetings;\n    const blank = 10 - entries.length;')
+            script=script.replace('const meeting = player.meetings[index-blank];', 'const meeting = entries[index-blank];')
+            script=script.replace("if (!meeting) block.setAttribute('aria-hidden','true');", "if(meeting?.promotion_event){const event=meeting.promotion_event;block.classList.add('ten-promotion');heading.textContent='A昇級';ranks.textContent=event.score||'確認中';block.title=event.date+(event.kind==='special'?' 特別昇級':' 昇級')+'・S級初出走時の得点'+(event.score_source_url?' '+event.score_source_url:' 未取得');}\n      else if (!meeting) block.setAttribute('aria-hidden','true');")
+            content=script.encode();name=name.replace('.js','-promotion.js')
         url = publish_asset(output, name, content)
         tag=(f'<link rel="stylesheet" href="{url}">' if name.endswith('.css')
              else f'<script src="{url}"></script>')

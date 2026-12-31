@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('fs'),{JSDOM}=require('jsdom');
+const data={'015365':{name:'確認選手',period:'115',previous_a:true,events:[{date:'2026-07-01',kind:'regular',score:'93.25'}]}};
+const dom=new JSDOM('<head><script type="application/json" id="promotion-data">'+JSON.stringify(data)+'</script></head><body></body>',{runScripts:'outside-only'});
+dom.window.eval(fs.readFileSync('site/promotion-display.js','utf8'));
+const meetings=Array.from({length:10},(_,i)=>({start_date:'2026-'+String(i+2).padStart(2,'0')+'-01',days:[]}));
+const original=JSON.stringify(meetings),p={player_id:'015365',name:'確認選手',period:115,meetings};
+const slots=dom.window.keirinPromotionSlots(p);
+assert.equal(slots.length,10);assert.equal(slots.filter(s=>!s.promotion_event).length,9);
+const index=slots.findIndex(s=>s.promotion_event);assert.equal(slots[index].promotion_event.score,'93.25');
+assert.ok(slots[index-1].start_date<'2026-07-01'&&slots[index+1].start_date>='2026-07-01');
+assert.equal(JSON.stringify(meetings),original,'Saved ten-meeting data remains unchanged');
+assert.equal(dom.window.keirinPromotionSlots({...p,player_id:'015366'}),meetings);
+assert.equal(dom.window.keirinPromotionSlots({...p,name:'別人'}),meetings);
+dom.window.close();console.log('PROMOTION DISPLAY PASS nine meetings plus dated event, exact score, identity and immutable stock');

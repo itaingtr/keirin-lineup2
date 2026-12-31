@@ -287,6 +287,9 @@ const prefix='https://itaingtr.github.io/keirin-lineup2/';
     scroll:[scrollX,scrollY,visualViewport.pageLeft,visualViewport.pageTop],
     document:[document.scrollingElement.scrollWidth,document.scrollingElement.scrollHeight]
    }));}
+   // Touch automation scrolls an offscreen target before tapping. Establish
+   // the visible starting position first, then measure the layout change.
+   await band.scrollIntoViewIfNeeded();
    const beforeOdds=await cardPosition();
    assert.equal(await firstRow.locator('.odds-toggle').isVisible(),false);
    await band.tap();

@@ -228,7 +228,10 @@ def render_daily_card(site, output, source, directory, day, *, allow_missing_his
     page = public_html(source, day, marks, identities, details)
     page, previous, ten = _history_layers(site, output, page, day, allow_missing=allow_missing_history)
     page = apply_race_results(page, site, output, day)
-    return refine_history(page, site, output, day), previous, ten
+    from result_conditions import apply as apply_result_conditions
+    from promotions import export as export_promotions
+    page=export_promotions(site,output,page,day)
+    return apply_result_conditions(refine_history(page, site, output, day), site, output, day), previous, ten
 
 
 def export(site,output,repository=REPOSITORY,*,allow_missing_current_history=False):
