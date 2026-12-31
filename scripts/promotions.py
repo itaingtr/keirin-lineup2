@@ -129,7 +129,7 @@ def export(site,output,page,day):
             row=read_person(site,entry) if entry else {'player_id':identifier,'name':extra['name'],'period':extra['period'],'events':[],'class_history':[]}
             if extra:
                 require((extra['name'],str(extra['period']))==(row['name'],str(row['period'])),'Supplement identity differs')
-                row=dict(row,events=row['events']+extra['events'])
+                row=dict(row,events=[e for e in row['events'] if e['date'] not in extra.get('supersedes',[])]+extra['events'])
             require((row['player_id'],compact_text(row['name']),str(row['period']))==(identifier,compact_text(player['name']),str(player['period'])),'Promotion display identity differs')
             events=sorted([e for e in row['events'] if e['date']<=target.isoformat() or (e.get('score_race_date','99999999')<=day and e.get('score_status')=='first_s_entry')],key=lambda e:e['date'])
             classes=[h for h in row['class_history'] if h['date']<=previous_term]
