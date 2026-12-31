@@ -21,5 +21,7 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  fail=true;result.click();assert.equal(value.textContent,'3');await pause(720);assert.equal(value.textContent,'2');
  for(let i=0;i<6;i++)result.click();assert.equal(value.textContent,'');
  await pause(720);w.keirinBoard.canWrite=false;result.click();assert.match(d.querySelector('.condition-message').textContent,/ログイン/);
+ fail=false;w.keirinBoard.canWrite=true;d.body.dataset.raceResultsAll='true';w.history.replaceState(null,'','?view=all');w.eval(fs.readFileSync('site/desktop-view.js','utf8'));await pause(20);
+ const right=d.querySelector('.desktop-condition-cell .condition-car');assert.ok(right);assert.equal(right.dataset.playerId,main.dataset.playerId);right.click();assert.equal(value.textContent,'3');assert.equal(d.querySelector('.lineup .condition-today').textContent,'3');assert.equal(d.querySelector('.desktop-condition-cell .condition-today').textContent,'3');await pause(720);assert.equal(posts.at(-1).race_key,'condition:v1:2026-12-31:011220261231:015365');
  dom.window.close();console.log('RESULT CONDITIONS PASS synchronized controls, one key, zero, failure and authentication');
 })().catch(e=>{console.error(e);process.exit(1)});
