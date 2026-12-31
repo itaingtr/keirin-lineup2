@@ -21,11 +21,12 @@ function hasSharedPrior(card){
  }
  return false;
 }
-if(!hasSharedPrior(races)){
+const fullyIdentified=card=>card.every(r=>r.players.every(p=>/^\d{6}$/.test(p.playerId||'')));
+if(!hasSharedPrior(races)||!fullyIdentified(races)){
  const dates=fs.readdirSync(directory).filter(name=>/^line\d{8}\.html$/.test(name)&&name.slice(4,12)>='20261116'&&name.slice(4,12)<=today).sort().reverse();
  for(const name of dates){
   const card=parseCard(name);
-  if(hasSharedPrior(card)&&card.every(race=>race.raceType.length<=8)){target=name;races=card;break;}
+  if(hasSharedPrior(card)&&fullyIdentified(card)&&card.every(race=>race.raceType.length<=8)){target=name;races=card;break;}
  }
 }
 const previous=new Map();let mismatch;
