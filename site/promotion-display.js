@@ -5,7 +5,9 @@
  window.keirinPromotionSlots=player=>{
   const saved=data[player.player_id];
   if(!saved||saved.name!==player.name||String(saved.period)!==String(player.period)||!saved.events.length)return player.meetings;
-  const event=saved.events.at(-1),meetings=player.meetings.slice(-9);
+  const event=saved.events.at(-1);
+  if(!saved.previous_a&&player.meetings.length&&event.date<player.meetings[0].start_date)return player.meetings;
+  const meetings=player.meetings.slice(-9);
   const position=meetings.findIndex(m=>m.start_date>=event.date);
   meetings.splice(position<0?meetings.length:position,0,{promotion_event:event});
   return meetings;

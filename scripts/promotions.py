@@ -131,6 +131,11 @@ def export(site,output,page,day):
             currently_s=bool(active and active[-1]['class'].startswith('S'))
             previous_a=currently_s and bool((classes and classes[-1]['class'].startswith('A'))
                                            or any(e['date']>=current_term for e in events))
+            term=row.get('term_classes',{})
+            if term.get('current_start')==current_term:
+                previous_a=term.get('current_class')=='S' and term.get('previous_class')=='A'
+            elif term.get('current_start','9999')<current_term and any(e['date']==current_term for e in events):
+                previous_a=term.get('current_class')=='A'
             data[identifier]={'events':events,'previous_a':previous_a,'name':row['name'],'period':row['period']}
     content=encode(data).replace('<','\\u003c')
     url=publish_asset(output,'promotion-display.js',(Path(site)/'promotion-display.js').read_bytes())
