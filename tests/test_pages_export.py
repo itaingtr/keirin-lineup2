@@ -23,6 +23,7 @@ def without_marks(races):
         for player in race['players']:
             player.pop('mark')
             player.pop('playerId',None)
+            player.pop('identityPending',None)
     return result
 
 
@@ -32,6 +33,10 @@ class PublicPagesTests(unittest.TestCase):
         identities=json.loads((ROOT/'site'/('line'+day+'.html')/'rider-identities.json').read_text()) if day>='20261102' else None
         result=public_html(source,day,marks_for(day),identities)
         self.assertEqual(without_marks(parse_page(source)),without_marks(parse_page(result)))
+        for race in parse_page(result):
+            for player in race['players']:
+                if player.get('identityPending'):
+                    self.assertFalse(player.get('playerId'),'Pending identities must not acquire a fabricated registration')
         self.assertIn('<base href="/keirin-lineup2/data/'+day+'/">',result)
         self.assertIn('src="/keirin-lineup2/'+('comments-passphrase.js' if day>='20261102' else 'comments.js'),result)
         self.assertIn('function webUrl(source){return source;}',result)

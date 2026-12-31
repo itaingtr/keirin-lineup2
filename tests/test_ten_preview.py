@@ -17,7 +17,8 @@ ROOT=Path(__file__).parents[1]
 
 
 def fixture():
-    page=(ROOT/'site/index.html').read_text();raw=page_date(page)
+    # This frozen, fully identified preview predates live cards with pending IDs.
+    page=(ROOT/'site/line20261231.html/index.html').read_text();raw=page_date(page)
     target=raw[:4]+'-'+raw[4:6]+'-'+raw[6:]
     directory=ROOT/'site'/('line'+raw+'.html')
     assets={name:(directory/name).read_text() for name in
