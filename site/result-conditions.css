@@ -9,3 +9,7 @@ body[data-result-conditions="true"] .score-a-promotion{text-decoration:underline
 body[data-result-conditions="true"] .ten-promotion .ten-heading{font-size:5.5px;color:#155eef;white-space:nowrap}
 body[data-result-conditions="true"] .ten-promotion .ten-ranks{font-size:8px;color:#16803c;white-space:nowrap}
 body[data-result-conditions="true"] .lineup .score.score-a-promotion-recent{color:#79bd91}
+body[data-result-conditions="true"] .lineup .ten-venue.ten-grade-high{color:#111;background:#dfc4e9}
+body[data-result-conditions="true"] .lineup .ten-five-starts .ten-heading{padding-left:0;justify-content:flex-start}
+body[data-result-conditions="true"] .lineup .ten-five-starts .ten-heading>.ten-venue{flex:0 0 auto;font-size:6.5px;max-width:16px}
+body[data-result-conditions="true"] .lineup .ten-five-starts .ten-heading>.ten-rank{display:inline-block;flex:0 0 5px;width:5px;font-size:8px;line-height:7px}

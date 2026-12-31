@@ -14,6 +14,16 @@
   meetings.splice(position<0?meetings.length:position,0,{promotion_event:event});
   return meetings;
  };
+ function refineFiveStarts(root){
+  for(const block of root.querySelectorAll('.ten-meeting')){
+   const venue=block.querySelector('.ten-venue.ten-grade-high'),heading=block.querySelector('.ten-heading'),ranks=block.querySelector('.ten-ranks');
+   const results=[...block.querySelectorAll('.ten-rank')];
+   if(!venue||!heading||!ranks||results.length!==5)continue;
+   block.classList.add('ten-five-starts');
+   if(heading.children.length===2&&heading.lastElementChild===results[0]&&ranks.children.length===4)continue;
+   heading.replaceChildren(venue,results[0]);ranks.replaceChildren(...results.slice(1));
+  }
+ }
  function paint(){
   const root=document.getElementById('rows');if(!root||typeof races==='undefined')return;
   for(const row of root.children){
@@ -28,6 +38,6 @@
   }
  }
  document.addEventListener('DOMContentLoaded',()=>{
-  const root=document.getElementById('rows');if(root)new MutationObserver(paint).observe(root,{childList:true});paint();
+  const root=document.getElementById('rows');if(root){new MutationObserver(paint).observe(root,{childList:true});new MutationObserver(()=>refineFiveStarts(root)).observe(root,{childList:true,subtree:true});refineFiveStarts(root);}paint();
  });
 })();

@@ -11,4 +11,14 @@ assert.ok(slots[index-1].start_date<'2026-07-01'&&slots[index+1].start_date>='20
 assert.equal(JSON.stringify(meetings),original,'Saved ten-meeting data remains unchanged');
 assert.equal(dom.window.keirinPromotionSlots({...p,player_id:'015366'}),meetings);
 assert.equal(dom.window.keirinPromotionSlots({...p,name:'別人'}),meetings);
+const block=dom.window.document.createElement('div');block.className='ten-meeting';
+block.innerHTML='<div class="ten-heading"><span class="ten-venue ten-grade-high">小倉</span><span class="ten-empty"></span></div><div class="ten-ranks">'+[5,3,6,2,1].map((rank,i)=>'<a class="ten-rank" href="https://example.test/'+i+'" data-race-date="2026-11-'+(19+i)+'">'+rank+'</a>').join('')+'</div>';
+const root=dom.window.document.createElement('div');root.id='rows';root.append(block);dom.window.document.body.append(root);
+const links=[...block.querySelectorAll('a')];
+dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded'));
+assert.equal(block.querySelector('.ten-heading').textContent,'小倉5');
+assert.equal(block.querySelector('.ten-ranks').textContent,'3621');
+assert.equal(block.querySelectorAll('.ten-rank').length,5);
+assert.deepEqual([...block.querySelectorAll('a')],links,'All original result links and date attributes survive');
+assert.ok(block.classList.contains('ten-five-starts'));
 dom.window.close();console.log('PROMOTION DISPLAY PASS nine meetings plus dated event, exact score, identity and immutable stock');
