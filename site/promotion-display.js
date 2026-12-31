@@ -8,7 +8,9 @@
   const event=saved.events.at(-1);
   if(!saved.previous_a&&player.meetings.length&&event.date<player.meetings[0].start_date)return player.meetings;
   const meetings=player.meetings.slice(-9);
-  const position=meetings.findIndex(m=>m.start_date>=event.date);
+  const sourceDay=event.score_race_date;
+  const boundary=sourceDay&&/^\d{8}$/.test(sourceDay)?[sourceDay.slice(0,4),sourceDay.slice(4,6),sourceDay.slice(6,8)].join('-'):event.date;
+  const position=meetings.findIndex(m=>m.start_date>=boundary);
   meetings.splice(position<0?meetings.length:position,0,{promotion_event:event});
   return meetings;
  };

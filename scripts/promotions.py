@@ -142,7 +142,7 @@ def export(site,output,page,day):
                 previous_a=term.get('current_class')=='S' and term.get('previous_class')=='A'
             elif term.get('current_start','9999')<current_term and any(e['date']==current_term for e in events):
                 previous_a=term.get('current_class')=='A'
-            if any(e['kind']=='special' and e['date']>=current_term for e in events):previous_a=True
+            if any((e['kind']=='special' or e.get('score_race_date','99999999')<=day) and e['date']>=current_term for e in events):previous_a=True
             data[identifier]={'events':events,'previous_a':previous_a,'name':row['name'],'period':row['period']}
     content=encode(data).replace('<','\\u003c')
     url=publish_asset(output,'promotion-display.js',(Path(site)/'promotion-display.js').read_bytes())
