@@ -32,18 +32,21 @@ def parse(html,person,url):
         if dates and old and new:
             term={'previous_start':date(int(dates[1]),int(dates[2]),1).isoformat(),'previous_class':old[1],
                   'current_start':date(int(dates[3]),int(dates[4]),1).isoformat(),'current_class':new[1]}
-    first=[]
+    first=[];first_dates=[]
     for li in doc.find_all('li'):
         value=compact_text(li.visible_text())
         m=re.search(r'(\d{4})/(\d{1,2})/(\d{1,2})S級に上がって初出走',value)
         if not m:continue
+        when=date(int(m[1]),int(m[2]),int(m[3])).isoformat()
+        venue=value[m.end():]
+        if venue:first_dates.append({'date':when,'venue':venue})
         links=[urljoin(url,a.attrs.get('href','')) for a in li.find_all('a') if '/kekka/' in a.attrs.get('href','')]
         if len(set(links))==1:
             when=date(int(m[1]),int(m[2]),int(m[3])).isoformat()
             first.append({'date':when,'url':links[0]})
     return {'schema_version':1,'provider':'keirin-alpha','player_id':identifier,'name':person['name'],'period':str(person['period']),
             'source_url':url,'observed_at':datetime.now(timezone.utc).isoformat(),'class_history':[],
-            'term_classes':term,'events':sorted(events.values(),key=lambda e:e['date']),'first_s_links':first}
+            'parser_version':2,'first_s_dates':first_dates,'term_classes':term,'events':sorted(events.values(),key=lambda e:e['date']),'first_s_links':first}
 
 def score(html,person,url,day):
     p=urlsplit(url);require(p.scheme=='https' and p.hostname==HOST and p.path.startswith('/kekka/'),'Invalid first-S source')

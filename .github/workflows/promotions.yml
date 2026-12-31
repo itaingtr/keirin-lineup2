@@ -19,6 +19,7 @@ jobs:
         run: |
           npm install --prefix /tmp/promotion-read --no-audit --no-fund playwright-core@1.62.1
           NODE_PATH=/tmp/promotion-read/node_modules node scripts/collect_promotions_alpha.cjs
+          python3 scripts/promotion_scores_kdreams.py /tmp/verified-promotions.json
           python3 scripts/import_promotions.py /tmp/verified-promotions.json
       - name: Append verified facts and request the saved-data publisher
         env:

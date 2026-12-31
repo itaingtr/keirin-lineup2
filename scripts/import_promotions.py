@@ -19,7 +19,7 @@ for row in records:
   date.fromisoformat(e['date']);require(e['kind'] in ('regular','special'),'Unknown promotion kind')
   if e['score'] is not None:
    require(re.fullmatch(r'\d{2,3}\.\d{2}',e['score']),'Invalid entry score')
-   url=urlsplit(e['score_source_url']);require(url.scheme=='https' and url.hostname=='keirin-alpha.com' and url.path.startswith('/kekka/'),'Invalid score source')
+   url=urlsplit(e['score_source_url']);require(url.scheme=='https' and ((url.hostname=='keirin-alpha.com' and url.path.startswith('/kekka/')) or (url.hostname=='keirin.kdreams.jp' and '/racedetail/' in url.path)),'Invalid score source')
  payload=encode(row).encode();sha=hashlib.sha256(payload).hexdigest();relative=f'promotions/{identifier}/{sha}.json';path=a.site/relative;path.parent.mkdir(parents=True,exist_ok=True)
  if path.exists():require(path.read_bytes()==payload,'Immutable promotion facts differ')
  else:

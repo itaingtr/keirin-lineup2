@@ -20,8 +20,8 @@ const python=(mode,html,person,url,day='')=>{
     const entry=index.players[p.playerId];
     if(entry){const prior=JSON.parse(fs.readFileSync('site/'+entry.path,'utf8')),race=races.find(r=>r.players.some(x=>x.playerId===p.playerId)),context=race.venueCode+':'+race.meetingStart;
      const today=new Date().toISOString().slice(0,10),pending=prior.events.some(e=>!e.score&&e.date<=today);
-     if(prior.provider==='keirin-alpha'&&entry.contexts.includes(context)&&prior.observed_at.slice(0,10)===today){output.push(prior);continue}
-     if(prior.provider==='keirin-alpha'&&entry.contexts.includes(context)&&!pending&&prior.observed_at.slice(0,7)===today.slice(0,7)){output.push(prior);continue}
+     if(prior.parser_version===2&&prior.provider==='keirin-alpha'&&entry.contexts.includes(context)&&prior.observed_at.slice(0,10)===today){output.push(prior);continue}
+     if(prior.parser_version===2&&prior.provider==='keirin-alpha'&&entry.contexts.includes(context)&&!pending&&prior.observed_at.slice(0,7)===today.slice(0,7)){output.push(prior);continue}
     }
     const url='https://keirin-alpha.com/racers/'+p.playerId+'.html',data=python('profile',await read(url),p,url);
     for(const link of data.first_s_links){
