@@ -7,6 +7,7 @@ from previous_daily import seed_daily,load_daily,identity_digest
 from rider_history import ensure,hydrate,load_snapshot,read_index,save_player,encode,apply_kdreams
 from test_rider_history import card_for,histories,context
 from partial_history import reader_asset
+from verify_pages import verification_files
 
 class PartialHistoryTests(unittest.TestCase):
     def example(self):
@@ -42,6 +43,16 @@ class PartialHistoryTests(unittest.TestCase):
         _,races=self.example()
         races[0]['source']=races[0]['source'].replace('20270101','20261113')
         with self.assertRaises(ValueError):identity_digest(races)
+
+    def test_publication_checks_skip_only_empty_unresolved_references(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site=Path(directory);(site/'data/20270101').mkdir(parents=True)
+            (site/'index.html').write_text(self.example()[0]['html']+'<body data-ten-meetings="true"><p>2027.01.01</p><script src="/keirin-lineup2/ten-meetings-mp4-promotion-partial.js?v=test"></script>')
+            data={'history_storage':'rider-master','races':[{'players':[{'player_id':None,'identity_pending':True,'meetings':[]},{'history_ref':{'path':'rider-history/015101/verified.json'}}]}]}
+            (site/'data/20270101/ten-meetings.json').write_text(json.dumps(data))
+            checks=verification_files(site)
+            self.assertIn('rider-history/015101/verified.json',checks)
+            self.assertIn('ten-meetings-mp4-promotion-partial.js',checks)
 
     def test_reader_derivation_preserves_archived_bytes(self):
         site=Path(__file__).parents[1]/'site'

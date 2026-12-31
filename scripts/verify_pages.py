@@ -44,7 +44,8 @@ def verification_files(site):
         files.extend(['ten-meetings.js','ten-meetings.css',relative])
         data=json.loads((site/relative).read_text())
         if data.get('history_storage')=='rider-master':
-            files.extend(p['history_ref']['path'] for r in data['races'] for p in r['players'])
+            files.extend(p['history_ref']['path'] for r in data['races'] for p in r['players'] if p.get('history_ref'))
+    files.extend(re.findall(r'/keirin-lineup2/((?:previous|ten)-meetings[^"/?]*-partial\.js)\?',current))
     if 'data-ten-meetings="true"' in current:include_ten(day)
     if 'data-previous-meetings="true"' in current:
         if 'data-previous-meetings-src="previous-daily.json"' not in current:
