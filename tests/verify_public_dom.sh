@@ -47,3 +47,5 @@ ten_daily=$(data_path ten_daily data_path)
 if [[ -n "$ten_daily" ]]; then
   node tests/test_ten_meetings.cjs "$public_dir/index.html" "$public_dir/$ten_daily"
 fi
+
+node tests/test_all_display_nav.cjs

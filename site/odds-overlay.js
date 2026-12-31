@@ -7,7 +7,7 @@
   const pending = new Set();
   const layout = document.body.dataset.raceCardLayout === '20261212';
   const all = layout && document.body.dataset.raceResultsAll === 'true'
-    && new URLSearchParams(location.search).get('view') === 'all';
+    && ['odds','all'].includes(new URLSearchParams(location.search).get('view'));
   const clock = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   let queued = false, finishing = false;
 
