@@ -68,3 +68,16 @@ def score(html,person,url,day):
             matches.append(value)
     require(len(matches)==1,'First-S source rider/score is ambiguous')
     return matches[0]
+
+def previous_a(doc,person):
+ for table in doc.find_all('table'):
+  if not all(label in compact_text(table.text()) for label in ('今場所成績','前場所成績','前々場所成績')):continue
+  for row in table.find_all('tr'):
+   values=cells(row);indexes=[i for i,c in enumerate(values) if 'rider' in c.attrs.get('class','').split() and compact_text(person['name']) in compact_text(c.text())]
+   if len(indexes)!=1:continue
+   i=indexes[0]
+   if not re.search(r'/\d+/'+re.escape(str(person['period']))+r'(?:\(|$)',compact_text(values[i].text())):continue
+   if len(values)<=i+3:continue
+   prior=compact_text(values[i+3].text());this=compact_text(values[i+2].text())
+   if 'A級' in prior and 'S級' not in prior and not re.search(r'\d{1,2}/\d{1,2}',this):return True
+ return False

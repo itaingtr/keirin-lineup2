@@ -9,6 +9,7 @@ from published_card import parse_page
 from kdreams_provider import classes
 import re
 from promotions import require,merge_supplement
+from promotions_alpha import previous_a
 path=Path(sys.argv[1]);records=json.loads(path.read_text());cache={}
 def read(url):
  if url not in cache:cache[url]=fetch(url)[0]
@@ -16,17 +17,6 @@ def read(url):
 supplement=json.loads(Path('site/promotions/supplements.json').read_text())['players']
 records=[merge_supplement(person,supplement.get(person['player_id'])) for person in records]
 current={p['playerId']:r for r in parse_page(Path('site/index.html').read_text()) for p in r['players'] if p.get('playerId')}
-def previous_a(doc,person):
- for table in doc.find_all('table'):
-  if not all(label in compact(table.text()) for label in ('今場所成績','前場所成績','前々場所成績')):continue
-  for row in table.find_all('tr'):
-   values=cells(row);indexes=[i for i,c in enumerate(values) if 'rider' in classes(c) and compact(person['name']) in compact(c.text())]
-   if len(indexes)!=1:continue
-   i=indexes[0]
-   if len(values)<=i+3:continue
-   prior=compact(values[i+3].text());this=compact(values[i+2].text())
-   if 'A級' in prior and 'S級' not in prior and not re.search(r'\d{1,2}/\d{1,2}',this):return True
- return False
 for person in records:
  first_dates=list(person.get('first_s_dates',[]));race=current.get(person['player_id'])
  if race:
