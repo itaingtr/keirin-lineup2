@@ -112,6 +112,18 @@ def collect(site,races,read=fetch):
         (site/PREFIX/'current.json').write_text(encode(index))
     return changed
 
+def merge_supplement(row,extra):
+    if not extra:return row
+    require((extra['name'],str(extra['period']))==(row['name'],str(row['period'])),'Supplement identity differs')
+    events={e['date']:dict(e) for e in row['events'] if e['date'] not in extra.get('supersedes',[])}
+    for e in extra['events']:
+        saved=events.get(e['date'],{})
+        events[e['date']]={**saved,**e}
+        if not e.get('score') and saved.get('score'):
+            for key in ('score','score_status','score_source_url','score_race_date','score_observed_at'):
+                if key in saved:events[e['date']][key]=saved[key]
+    return dict(row,events=sorted(events.values(),key=lambda e:e['date']))
+
 def export(site,output,page,day):
     if day<'20261231':return page
     from published_card import parse_page
@@ -128,8 +140,7 @@ def export(site,output,page,day):
             if not entry and not extra:continue
             row=read_person(site,entry) if entry else {'player_id':identifier,'name':extra['name'],'period':extra['period'],'events':[],'class_history':[]}
             if extra:
-                require((extra['name'],str(extra['period']))==(row['name'],str(row['period'])),'Supplement identity differs')
-                row=dict(row,events=[e for e in row['events'] if e['date'] not in extra.get('supersedes',[])]+extra['events'])
+                row=merge_supplement(row,extra)
             require((row['player_id'],compact_text(row['name']),str(row['period']))==(identifier,compact_text(player['name']),str(player['period'])),'Promotion display identity differs')
             events=sorted([e for e in row['events'] if e['date']<=target.isoformat() or (e.get('score_race_date','99999999')<=day and e.get('score_status')=='first_s_entry')],key=lambda e:e['date'])
             classes=[h for h in row['class_history'] if h['date']<=previous_term]
