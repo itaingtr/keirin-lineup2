@@ -52,7 +52,7 @@ function altered(html,mode){
 }
 async function geometry(page,width){
  await waitLayout(page);
- const data=await page.evaluate(()=>({zoom:parseFloat(getComputedStyle(document.body).zoom)||1,reference:parseFloat(document.body.style.getPropertyValue('--lineup-reference-width')),
+ const data=await page.evaluate(()=>({zoom:parseFloat(getComputedStyle(document.body).zoom)||1,desktop:document.body.dataset.desktopView==='20261231',reference:parseFloat(document.body.style.getPropertyValue('--lineup-reference-width')),
   scale:parseFloat(document.body.style.getPropertyValue('--page-scale'))||1,scaleMode:document.body.dataset.mobileScaleMode,
   canvas:(()=>{const node=document.getElementById('page-canvas');if(!node)return null;const box=node.getBoundingClientRect(),style=getComputedStyle(node);return {position:style.position,left:box.left,width:box.width,height:box.height,bodyHeight:parseFloat(getComputedStyle(document.body).height),textSizeAdjust:style.getPropertyValue('-webkit-text-size-adjust')||style.getPropertyValue('text-size-adjust')||style.webkitTextSizeAdjust||style.textSizeAdjust};})(),
   scroll:[scrollX,scrollY],client:document.documentElement.clientWidth,
@@ -72,6 +72,7 @@ async function geometry(page,width){
   for(const dot of row.dots){assert.equal(dot.position,'absolute');assert.ok(dot.ink.every(value=>Math.abs(parseFloat(value)-3)<.05));assert.ok(Math.abs(dot.x-dot.expectedX)<.5&&Math.abs(dot.y-dot.expectedY)<.5,JSON.stringify({width,dot}));}
  }
  if(width<=640){assert.equal(data.reference,312);assert.equal(data.zoom,1);assert.equal(data.scaleMode,'fixed-canvas');assert.ok(Math.abs(data.scale-width/358)<.00001);assert.ok(data.canvas&&data.canvas.position==='absolute'&&Math.abs(data.canvas.left)<.1&&Math.abs(data.canvas.width-width)<1,JSON.stringify(data.canvas));assert.ok(Math.abs(data.canvas.bodyHeight-data.canvas.height)<1,JSON.stringify(data.canvas));if(data.canvas.textSizeAdjust)assert.match(data.canvas.textSizeAdjust,/100%/);}
+ if(width>640&&data.desktop)assert.equal(data.zoom,1.5,'Desktop presentation uses the requested 150% scale');
  return data;
 }
 (async()=>{
@@ -140,7 +141,7 @@ async function geometry(page,width){
 
    const packed=await page.locator('.race-result-table').first().evaluate(table=>{
     const row=table.tBodies[0].rows[0],box=key=>row.querySelector('.race-result-'+key).getBoundingClientRect(),range=key=>{const r=document.createRange();r.selectNodeContents(row.querySelector('.race-result-'+key));return r.getBoundingClientRect();};
-    return {width:table.getBoundingClientRect().width,pane:table.closest('.lineup-cell').getBoundingClientRect().width,reason:box('reason').width,scale:parseFloat(document.body.style.getPropertyValue('--page-scale'))||1,font:parseFloat(getComputedStyle(table).fontSize),padding:['time','reason','finish','shb'].map(key=>parseFloat(getComputedStyle(row.querySelector('.race-result-'+key)).paddingRight)),time:box('time').width,margin:box('margin').width,gaps:[box('reason').left-range('time').right,box('finish').left-range('reason').right],fields:['reason','finish','shb','margin'].map(key=>[key,box(key).left,box(key).right])};
+    return {width:table.getBoundingClientRect().width,pane:table.closest('.lineup-cell').getBoundingClientRect().width,reason:box('reason').width,scale:(parseFloat(document.body.style.getPropertyValue('--page-scale'))||1)*(parseFloat(getComputedStyle(document.body).zoom)||1),font:parseFloat(getComputedStyle(table).fontSize),padding:['time','reason','finish','shb'].map(key=>parseFloat(getComputedStyle(row.querySelector('.race-result-'+key)).paddingRight)),time:box('time').width,margin:box('margin').width,gaps:[box('reason').left-range('time').right,box('finish').left-range('reason').right],fields:['reason','finish','shb','margin'].map(key=>[key,box(key).left,box(key).right])};
    });
    assert.ok(packed.width<=packed.pane+.5&&packed.reason<=5.5*packed.font*packed.scale+.5,JSON.stringify(packed));
    assert.ok(Math.abs(packed.time-packed.margin)<.5,JSON.stringify(packed));
