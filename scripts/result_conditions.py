@@ -10,7 +10,7 @@ def apply(page,site,output,day):
     reader=(site/'rider-condition.js').read_text().replace('  paint();\n  load();', "  window.addEventListener('keirin-condition-bindings', paint);\n  paint();\n  load();")
     url=publish_asset(output,'rider-condition-results.js',reader.encode())
     page=page.replace(old,url).replace('<body','<body data-result-conditions="true"',1)
-    for name in ('result-conditions.css','result-conditions.js'):
+    for name in ('result-conditions.css','result-conditions.js','desktop-view.css','desktop-view.js'):
         url=publish_asset(output,name,(site/name).read_bytes())
         close='</head>' if name.endswith('.css') else '</body>'
         tag=f'<link rel="stylesheet" href="{url}">' if name.endswith('.css') else f'<script src="{url}"></script>'

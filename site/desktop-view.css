@@ -1,0 +1,19 @@
+.desktop-condition-cell{display:none}
+@media(min-width:641px){
+ body[data-desktop-view="20261231"]{zoom:1.5!important}
+ body[data-desktop-view="20261231"] main{margin-left:0;margin-right:0;max-width:none}
+ body[data-desktop-view="20261231"] .compact-card-heading h1{margin-left:0;margin-right:0}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap{width:714px;max-width:none}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap #rows>tr,
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap #rows>tr.odds-open{grid-template-columns:36px 288px 340px;grid-template-rows:auto auto auto auto minmax(0,1fr);grid-template-areas:"venue race odds" "lineup lineup odds" "lineup lineup composer" "lineup lineup condition" "lineup lineup results";gap:10px 12px;align-items:start}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap td.lineup-cell{display:contents}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .lineup{grid-area:lineup;align-self:start;min-width:0}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap td.race{width:288px;max-width:288px;gap:6px}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap .video-actions{gap:4px;margin-left:auto}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap .odds-cell{grid-area:odds;max-width:340px;justify-self:start;margin:0}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap td.race-comment-cell{grid-area:composer;width:340px;max-width:340px;margin:0}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .table-wrap .race-results-cell{grid-area:results;align-self:end;width:340px;margin:0}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .desktop-condition-cell{grid-area:condition;display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:10px;line-height:15px}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .desktop-condition-rider{display:flex;align-items:center;gap:3px}
+ body[data-desktop-view="20261231"][data-desktop-all="true"] .desktop-condition-rider .condition-today{font-size:8px}
+}
