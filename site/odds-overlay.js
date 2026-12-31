@@ -145,6 +145,15 @@
     const riders = new Map([...lineup.querySelectorAll('.rider')].map(rider =>
       [rider.querySelector('.car')?.textContent, rider]));
     const headers = [...table.tHead.rows[0].cells].slice(1, -1);
+    if(document.body.dataset.desktopAll==='true'&&window.matchMedia('(min-width:641px)').matches){
+      const figure=table.closest('.odds-comparison-view'),columns=[...table.querySelectorAll('col')];
+      if(!figure||!headers.length)return;
+      const width=Math.min(panel.clientWidth||340,36+headers.length*32),cellWidth=(width-36)/headers.length;
+      figure.style.setProperty('--exacta-width',width+'px');figure.style.marginLeft='0px';
+      columns[0].style.width='18px';columns.at(-1).style.width='18px';
+      headers.forEach((_,index)=>{columns[index+1].style.width=cellWidth+'px';for(const row of table.rows)row.cells[index+1].style.paddingLeft='1px';});
+      return;
+    }
     const rects = headers.map(cell => riders.get(cell.querySelector('.exacta-number')?.textContent)?.getBoundingClientRect());
     if (!rects.length || rects.some(rect => !rect?.width)) return;
     const panelRect = panel.getBoundingClientRect();
