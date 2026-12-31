@@ -195,7 +195,7 @@ async function actualPrototype(htmlPath,jsonPath){
  }});
  try{
   const style=dom.window.document.createElement('style');style.textContent=css;dom.window.document.head.append(style);
-  const reader=/src="[^" ]*\/(previous-meetings-mp4\.js)\?/.exec(html)?.[1];
+  const reader=/src="[^" ]*\/(previous-meetings[^"/?]*\.js)\?/.exec(html)?.[1];
   dom.window.eval(reader?fs.readFileSync(path.join(path.dirname(htmlPath),reader),'utf8'):script);
   for(let i=0;i<40&&!dom.window.document.body.dataset.previousMeetingsStatus;i++)await pause();
   assert.equal(dom.window.document.body.dataset.previousMeetingsStatus,'ready','actual prototype data must pass every identity check');

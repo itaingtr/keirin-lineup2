@@ -151,6 +151,8 @@ def parse_previous(doc, source, expected, observed, *, allow_partial=False):
                 and current[number]['period'] == int(player['period']),
                 'Previous-meeting current rider identity differs')
         identifier = player.get('playerId') or player.get('player_id')
+        if identifier is None and not player.get('playerId') and not player.get('player_id') and ident['date'] >= '20270101':
+            continue
         require(isinstance(identifier, str) and re.fullmatch(r'\d{6}', identifier),
                 'Previous-meeting rider lacks a verified registration ID')
         require(not current[number].get('player_id') or current[number]['player_id'] == identifier,
@@ -158,7 +160,8 @@ def parse_previous(doc, source, expected, observed, *, allow_partial=False):
     tables = [t for t in doc.find_all('table') if 'past_racecard_table' in classes(t)]
     require(len(tables) <= 1, 'Ambiguous K Dreams previous-meeting table')
     output = {no: {'no': no, 'name': p['name'], 'period': int(p['period']),
-                   'player_id': p.get('playerId') or p.get('player_id'), 'meetings': []}
+                   'player_id': p.get('playerId') or p.get('player_id'), 'meetings': [],
+                   **({'identity_pending':True} if not p.get('playerId') and not p.get('player_id') and ident['date'] >= '20270101' else {})}
               for no, p in known.items()}
     if not tables:
         # A newly added replacement can appear on the main card before K's
@@ -187,6 +190,9 @@ def parse_previous(doc, source, expected, observed, *, allow_partial=False):
         index = indexes[0]; name, period = _profile(values[index].text())
         require(name == compact(known[number]['name']) and period == int(known[number]['period']),
                 'Previous-meeting table car/name/period differs')
+        if output[number].get('identity_pending'):
+            output[number]['unavailable_meetings']=['previous_previous','previous']
+            continue
         meetings = []
         # The source is [current, previous, previous-previous]. Show older first.
         for position, cell in (('previous_previous', values[index + 4]), ('previous', values[index + 3])):

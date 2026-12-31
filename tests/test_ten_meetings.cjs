@@ -129,7 +129,7 @@ async function actual(htmlPath,jsonPath){
  const html=fs.readFileSync(htmlPath,'utf8'),sourceData=JSON.parse(fs.readFileSync(jsonPath,'utf8'));
  const publicRoot=path.resolve(path.dirname(jsonPath),'../..');
  const data=JSON.parse(JSON.stringify(sourceData));
- if(data.history_storage==='rider-master')for(const r of data.races)for(const p of r.players)p.meetings=JSON.parse(fs.readFileSync(path.join(publicRoot,p.history_ref.path),'utf8')).meetings;
+ if(data.history_storage==='rider-master')for(const r of data.races)for(const p of r.players)if(p.history_ref)p.meetings=JSON.parse(fs.readFileSync(path.join(publicRoot,p.history_ref.path),'utf8')).meetings;
  const previousFile=/data-previous-meetings-src="([^"]+)"/.exec(html)?.[1]||'previous-meetings.json';
  const prior=JSON.parse(fs.readFileSync(path.join(path.dirname(jsonPath),previousFile),'utf8'));
  const dom=new JSDOM(html,{url:'https://itaingtr.github.io/keirin-lineup2/index2.html',runScripts:'dangerously',beforeParse(w){
@@ -140,8 +140,10 @@ async function actual(htmlPath,jsonPath){
  }});
  try{
   const direct=dom.window.document.body.dataset.replayLinks==='mp4';
-  dom.window.eval(fs.readFileSync(direct?path.join(publicRoot,'previous-meetings-mp4.js'):path.join(project,'site/previous-meetings.js'),'utf8'));
-  dom.window.eval(direct?fs.readFileSync(path.join(publicRoot,'ten-meetings-mp4.js'),'utf8'):script);
+  const previousReader=/src="[^" ]*\/(previous-meetings[^"/?]*\.js)\?/.exec(html)?.[1];
+  dom.window.eval(fs.readFileSync(previousReader?path.join(publicRoot,previousReader):path.join(project,'site/previous-meetings.js'),'utf8'));
+  const tenReader=/src="[^" ]*\/(ten-meetings[^"/?]*\.js)\?/.exec(html)?.[1];
+  dom.window.eval(tenReader?fs.readFileSync(path.join(publicRoot,tenReader),'utf8'):script);
   for(let i=0;i<40&&dom.window.document.body.dataset.tenMeetingsStatus!=='ready';i++)await pause();
   assert.equal(dom.window.document.body.dataset.tenMeetingsStatus,'ready');
   const rows=[...dom.window.document.querySelectorAll('#rows > tr')];let riders=0,results=0,linked=0;

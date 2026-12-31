@@ -207,12 +207,17 @@ def ensure(site,card,races,run_key,*,allow_missing_previous=False):
     recent={r['source_url']:{p['player_id']:p for p in r['players']} for r in (previous or {}).get('races',[])}
     try:prepared=load_snapshot(site,day,card['html'])
     except (ValueError,FileNotFoundError):prepared=None
-    prepared_refs={person(p):p['history_ref'] for r in (prepared or {}).get('races',[]) for p in r['players']}
+    prepared_refs={person(p):p['history_ref'] for r in (prepared or {}).get('races',[]) for p in r['players'] if 'history_ref' in p}
     output=[];full=[];pending=0
     for race in races:
         ctx=context(race);players=[];full_players=[]
         for player in race['players']:
-            identifier,name,period=person(player);entry=index['players'].get(identifier)
+            identifier,name,period=person(player)
+            if identifier is None:
+                placeholder={'no':player['no'],'name':name,'period':int(period),'player_id':None,'identity_pending':True,'meetings':[]}
+                players.append(placeholder);full_players.append(deepcopy(placeholder));pending+=1
+                continue
+            entry=index['players'].get(identifier)
             same=entry is not None and person(entry)==person(player)
             cached=read_player(site,entry)['meetings'] if same else []
             checked=entry.get('checked_contexts',[]) if same else []
@@ -283,6 +288,9 @@ def hydrate(site,data,page):
     full=deepcopy(data)
     for race in full['races']:
         for player in race['players']:
+            if player.get('identity_pending') is True and player.get('player_id') is None:
+                require(player.get('meetings')==[] and 'history_ref' not in player,'Pending rider has historical records')
+                continue
             entry={**player,**player['history_ref']}
             record=read_player(site,entry)
             player['meetings']=record['meetings']
@@ -305,6 +313,8 @@ def export_daily(site,output,page,day):
             script=script.replace('const meeting = player.meetings[index-blank];', 'const meeting = entries[index-blank];')
             script=script.replace("if (!meeting) block.setAttribute('aria-hidden','true');", "if(meeting?.promotion_event){const event=meeting.promotion_event;block.classList.add('ten-promotion');heading.textContent='A昇級';ranks.textContent=event.score||'確認中';block.title=event.date+(event.kind==='special'?' 特別昇級':' 昇級')+'・S級初出走時の得点'+(event.score_source_url?' '+event.score_source_url:' 未取得');}\n      else if (!meeting) block.setAttribute('aria-hidden','true');")
             content=script.encode();name=name.replace('.js','-promotion.js')
+        from partial_history import reader_asset
+        name,content=reader_asset(name,content,day)
         url = publish_asset(output, name, content)
         tag=(f'<link rel="stylesheet" href="{url}">' if name.endswith('.css')
              else f'<script src="{url}"></script>')
@@ -312,6 +322,7 @@ def export_daily(site,output,page,day):
         page=page.replace(closing,tag+closing,1)
     for race in data['races']:
         for player in race['players']:
+            if player.get('identity_pending') is True and player.get('player_id') is None:continue
             relative=player['history_ref']['path'];destination=Path(output)/relative
             destination.parent.mkdir(parents=True,exist_ok=True);destination.write_bytes((Path(site)/relative).read_bytes())
     relative='data/'+day+'/ten-meetings.json';destination=Path(output)/relative
@@ -323,6 +334,7 @@ def refresh_subset(site,races,*,provider='keirin.jp'):
     for race in races:
         ctx=context(race);members=[]
         for player in race['players']:
+            if person(player)[0] is None:continue
             entry=index['players'].get(person(player)[0])
             field='kdreams_contexts' if provider=='kdreams' else 'checked_contexts'
             if not entry or person(entry)!=person(player) or ctx not in entry.get(field,[]):members.append(player)
@@ -346,7 +358,9 @@ def apply_official(site,data,races):
     for race in data['races']:
         ctx=context(race)
         for player in race['players']:
-            identifier=person(player)[0];entry=index['players'].get(identifier)
+            identifier=person(player)[0]
+            if identifier is None:continue
+            entry=index['players'].get(identifier)
             same=entry is not None and person(entry)==person(player)
             old=read_player(site,entry)['meetings'] if same else []
             newer=deepcopy(player['meetings'])
@@ -378,7 +392,9 @@ def apply_kdreams(site,data,races):
         require(race['source_url'] in receipts,'K history source observation missing')
         ctx=context(race)
         for player in race['players']:
-            identifier=person(player)[0];entry=index['players'].get(identifier)
+            identifier=person(player)[0]
+            if identifier is None:continue
+            entry=index['players'].get(identifier)
             same=entry is not None and person(entry)==person(player)
             old=read_player(site,entry)['meetings'] if same else []
             newer=_previous_meetings(player)

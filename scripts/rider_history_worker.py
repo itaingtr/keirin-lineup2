@@ -33,7 +33,9 @@ def collect_batch(site,card,races,*,provider=None):
         from previous_flags import _person
         valid=[]
         for race in races:
-            if all(_person(p,'playerId' if 'playerId' in p else 'player_id') is not None for p in race['players']):valid.append(race)
+            if all(_person(p,'playerId' if 'playerId' in p else 'player_id') is not None
+                   or not p.get('playerId') and not p.get('player_id') and card['target_date'] >= '2027-01-01'
+                   for p in race['players']):valid.append(race)
             else:print('K HISTORY RACE PENDING stable rider identity unavailable',race['source'],flush=True)
         races=valid
     selected=refresh_subset(site,races,provider=provider)

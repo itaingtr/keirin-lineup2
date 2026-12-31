@@ -42,9 +42,12 @@ def _identities(races, *, history=False):
         cars = set()
         for player in race['players']:
             no = player['no']
-            player_id = player['player_id' if history else 'playerId']
+            player_id = player.get('player_id' if history else 'playerId')
+            pending = (player_id is None and (player.get('identity_pending') is True if history else 'playerId' not in player or player.get('identityPending') is True)
+                       and identity(source)['date'] >= '20270101'
+                       and not player.get('meetings' if history else 'meetingResults'))
             if (type(no) is not int or not 1 <= no <= 9 or no in cars
-                    or not isinstance(player_id, str) or not re.fullmatch(r'\d{6}', player_id)):
+                    or not (pending or isinstance(player_id, str) and re.fullmatch(r'\d{6}', player_id))):
                 raise ValueError('Invalid daily history rider identity')
             cars.add(no)
             players.append((no, player['name'], str(player['period']), player_id))
@@ -171,7 +174,8 @@ def _seed_data(card,races,site):
             identifier=p.get('playerId') or p.get('player_id')
             cached=old.get(_meeting_person(race['source'],p))
             if cached is None:
-                row={'no':p['no'],'name':p['name'],'period':int(p['period']),'player_id':identifier,'meetings':[]}
+                row={'no':p['no'],'name':p['name'],'period':int(p['period']),'player_id':identifier,'meetings':[],
+                     **({'identity_pending':True} if identifier is None else {})}
             else:
                 row=deepcopy(cached[1]);row['no']=p['no']
                 for receipt in cached[2]:sources[encode(receipt)]=receipt
@@ -231,10 +235,13 @@ def _fill_pending(data,races,reader,target,*,allow_partial=False):
     waiting={p['player_id'] for p in data.get('pending_history',[])}
     for race in result['races']:
         if race['source_url'] not in incoming:continue
-        members={p['player_id']:p for p in incoming[race['source_url']]['players']}
+        members={p['no']:p for p in incoming[race['source_url']]['players']}
         for p in race['players']:
             if p['player_id'] not in waiting:continue
-            new=members[p['player_id']]
+            new=members[p['no']]
+            if p['player_id'] is None:
+                pending.append({'source_url':race['source_url'],'player_id':None})
+                continue
             def positions(rows):
                 defaults=['previous_previous','previous'] if len(rows)==2 else ['previous']
                 return {m.get('position',position):m for m,position in zip(rows,defaults)}

@@ -187,6 +187,8 @@ def daily_previous_page(site,output,page,day):
         content=(Path(site)/name).read_bytes()
         from direct_replay import history_asset
         name,content=history_asset(name,content,day)
+        from partial_history import reader_asset
+        name,content=reader_asset(name,content,day)
         url = publish_asset(output, name, content)
         if name.endswith('.css'):
             tag=f'<link rel="stylesheet" href="{url}">'
