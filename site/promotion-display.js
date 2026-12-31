@@ -22,6 +22,7 @@
     const no=Number(rider.querySelector('.car')?.textContent),person=race.players.find(p=>p.no===no),facts=data[person?.playerId];
     const score=rider.querySelector('.score');if(!score)continue;
     score.classList.toggle('score-a-promotion',facts?.previous_a===true);
+    score.classList.toggle('score-a-promotion-recent',facts?.recent_promotion===true);
     if(facts?.previous_a)score.title='前期A級からの昇級選手';
    }
   }

@@ -1,7 +1,8 @@
 from pathlib import Path
 import sys,unittest
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
-from promotions import parse,profile_url,merge_supplement
+from promotions import parse,profile_url,merge_supplement,within_promotion_months
+from datetime import date
 from source_http import Document
 class PromotionTests(unittest.TestCase):
  def profile(self,history,score='93.25'):
@@ -28,4 +29,13 @@ class PromotionTests(unittest.TestCase):
   self.assertEqual(result['events'][0]['score'],'97.40')
   self.assertEqual(result['events'][0]['score_status'],'first_s_entry')
   self.assertEqual(len(row['events']),2)
+ def test_three_calendar_month_color_window(self):
+  event=[{'date':'2026-12-23','score_race_date':'20261230'}]
+  self.assertTrue(within_promotion_months(event,date(2027,3,22)))
+  self.assertFalse(within_promotion_months(event,date(2027,3,23)))
+  self.assertFalse(within_promotion_months(event,date(2026,12,22)))
+  self.assertTrue(within_promotion_months([{'date':'2027-01-01','score_race_date':'20261231'}],date(2026,12,31)))
+  self.assertTrue(within_promotion_months([{'date':'2026-11-30'}],date(2027,2,27)))
+  self.assertFalse(within_promotion_months([{'date':'2026-11-30'}],date(2027,2,28)))
+  self.assertFalse(within_promotion_months([],date(2027,1,1)))
 if __name__=='__main__':unittest.main()

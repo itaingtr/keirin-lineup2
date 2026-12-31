@@ -7,4 +7,5 @@ body[data-result-conditions="true"] .race-result-condition .condition-today{disp
 body[data-result-conditions="true"] .race-result-condition .condition-today.is-positive{color:#c72e78}
 body[data-result-conditions="true"] .score-a-promotion{text-decoration:underline;text-underline-offset:2px}
 body[data-result-conditions="true"] .ten-promotion .ten-heading{font-size:5.5px;color:#155eef;white-space:nowrap}
-body[data-result-conditions="true"] .ten-promotion .ten-ranks{font-size:8px;color:#155eef;white-space:nowrap}
+body[data-result-conditions="true"] .ten-promotion .ten-ranks{font-size:8px;color:#16803c;white-space:nowrap}
+body[data-result-conditions="true"] .lineup .score.score-a-promotion-recent{color:#79bd91}

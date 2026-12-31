@@ -3,6 +3,7 @@ from datetime import date,datetime,timezone
 from pathlib import Path
 from urllib.parse import urljoin,urlsplit
 import hashlib,json,re,time
+from calendar import monthrange
 from urllib.error import HTTPError
 from source_http import fetch,compact_text
 from venues import identity
@@ -124,6 +125,15 @@ def merge_supplement(row,extra):
                 if key in saved:events[e['date']][key]=saved[key]
     return dict(row,events=sorted(events.values(),key=lambda e:e['date']))
 
+def within_promotion_months(events,target):
+    if not events:return False
+    event=events[-1];promoted=date.fromisoformat(event['date'])
+    month=promoted.month+3;year=promoted.year+(month-1)//12;month=(month-1)%12+1
+    end=date(year,month,min(promoted.day,monthrange(year,month)[1]))
+    first=event.get('score_race_date')
+    start=min(promoted,date.fromisoformat(first[:4]+'-'+first[4:6]+'-'+first[6:])) if first else promoted
+    return start<=target<end
+
 def export(site,output,page,day):
     if day<'20261231':return page
     from published_card import parse_page
@@ -154,7 +164,7 @@ def export(site,output,page,day):
             elif term.get('current_start','9999')<current_term and any(e['date']==current_term for e in events):
                 previous_a=term.get('current_class')=='A'
             if any((e['kind']=='special' or e.get('score_race_date','99999999')<=day) and e['date']>=current_term for e in events):previous_a=True
-            data[identifier]={'events':events,'previous_a':previous_a,'name':row['name'],'period':row['period']}
+            data[identifier]={'events':events,'previous_a':previous_a,'recent_promotion':within_promotion_months(events,target),'name':row['name'],'period':row['period']}
     content=encode(data).replace('<','\\u003c')
     url=publish_asset(output,'promotion-display.js',(Path(site)/'promotion-display.js').read_bytes())
     page=page.replace('</head>','<script type="application/json" id="promotion-data">'+content+'</script><script src="'+url+'"></script></head>',1)
