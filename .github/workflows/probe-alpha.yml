@@ -1,0 +1,13 @@
+name: Inspect promotion source links
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          npm install --prefix /tmp/promotion-read --no-audit --no-fund playwright-core@1.62.1
+          NODE_PATH=/tmp/promotion-read/node_modules node scripts/probe_promotion_enjoy.cjs
