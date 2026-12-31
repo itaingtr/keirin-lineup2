@@ -1,7 +1,7 @@
 from pathlib import Path
 import sys,unittest
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
-from promotions import parse,profile_url
+from promotions import parse,profile_url,merge_supplement
 from source_http import Document
 class PromotionTests(unittest.TestCase):
  def profile(self,history,score='93.25'):
@@ -20,4 +20,12 @@ class PromotionTests(unittest.TestCase):
   data=self.read('<li>S級2班 (2026年1月1日)</li><li>A級1班 (2025年7月1日)</li>');self.assertIsNone(data['events'][0]['score'])
  def test_identity_mismatch_rejected(self):
   with self.assertRaises(ValueError):parse(self.profile('<li>A級1班 (2026年7月1日)</li>'),{'playerId':'015365','name':'別人','period':'115'},profile_url('015365'),'2026-12-31T00:00:00Z')
+ def test_special_supplement_supersedes_forecast_without_erasing_entry_score(self):
+  row={'name':'確認選手','period':'115','events':[{'date':'2026-12-23','kind':'special','score':'97.40','score_status':'first_s_entry','score_source_url':'https://example.test/card','score_race_date':'20261230'},{'date':'2027-01-01','kind':'regular','score':None}]}
+  extra={'name':'確認選手','period':'115','supersedes':['2027-01-01'],'events':[{'date':'2026-12-23','kind':'special','score':None,'score_status':'unavailable'}]}
+  result=merge_supplement(row,extra)
+  self.assertEqual(len(result['events']),1)
+  self.assertEqual(result['events'][0]['score'],'97.40')
+  self.assertEqual(result['events'][0]['score_status'],'first_s_entry')
+  self.assertEqual(len(row['events']),2)
 if __name__=='__main__':unittest.main()
