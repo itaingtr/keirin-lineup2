@@ -8,7 +8,7 @@ from source_http import cells
 from promotions import require
 path=Path(sys.argv[1]);records=json.loads(path.read_text());cache={}
 def read(url):
- if url not in cache:cache[url]=Document(fetch(url)).root
+ if url not in cache:cache[url]=fetch(url)[0]
  return cache[url]
 for person in records:
  for first in person.get('first_s_dates',[]):
