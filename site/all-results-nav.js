@@ -27,6 +27,11 @@
   function attach() {
     ensure('all-results-button', '全結果', resultsPage + (gp ? '?view=results' : ''),
       date.slice(0,4) + '年' + date.slice(4,6) + '月' + date.slice(6) + '日の全出走表と全結果を開く');
+    if(date>='20270101'&&!nav.querySelector('.all-results-line-break')){
+      const gap=document.createElement('span');gap.className='all-results-line-break';
+      gap.setAttribute('aria-hidden','true');gap.style.cssText='flex-basis:100%;height:0';
+      nav.querySelector('.all-results-button').before(gap);
+    }
     if (showAllAvailable) {
       const odds=ensure('all-odds-button','オッズ',resultsPage+'?view=odds','この日の全レースのオッズと結果を開く');
       const display=ensure('all-display-button','全表示',resultsPage+'?view=all','この日の成績・前回・オッズ・結果をすべて開く');

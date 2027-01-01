@@ -1,0 +1,11 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>昇級選手｜A級とS級の成績比較</title><link rel="stylesheet" href="./style.css"><script src="./app.js" defer></script></head><body><main>
+<header><nav><a href="/keirin-lineup2/">出走表</a><a href="/keirin-lineup2/daily-results/">全選手成績</a></nav><h1>昇級選手 <span>2027年前期</span></h1><p>昇級後の最新成績と、昇級前のA級成績を並べて確認。</p></header>
+<section class="controls"><div id="regions" aria-label="地区"></div><form id="search-form"><label>選手名・登録番号 <input id="query" type="search" autocomplete="off"></label><button>検索</button><label>並び順 <select id="sort"><option value="current">S級得点順</option><option value="before">A級得点順</option><option value="period">期別</option><option value="prefecture">県順</option><option value="name">名前順</option></select></label><label class="check"><input id="special" type="checkbox">特別昇級のみ</label></form></section>
+<p id="status" role="status" aria-live="polite">昇級選手を読み込んでいます…</p>
+<article id="detail" hidden><div class="detail-title"><h2 id="detail-name"></h2><button id="close-detail">閉じる</button></div><div id="detail-content" class="detail-columns"></div></article>
+<div class="scroll-note">横にスクロールすると、右側のA級固定成績と比較できます。</div>
+<div class="table-wrap"><table id="cohort-table"><thead><tr><th rowspan="2">順</th><th rowspan="2" class="name-head">選手</th><th rowspan="2">県・期・年齢</th><th colspan="8" class="after-group">昇級後 · S級最新</th><th colspan="8" class="before-group">昇級前 · A級固定 <small>2026/12/31時点で確認できた最終出走表</small></th><th rowspan="2">昇級前10場所</th></tr><tr id="stat-headings"></tr></thead><tbody id="players"></tbody></table></div>
+<p class="help">S・B・逃・捲・差・マ・総出走数は、全選手成績と同じ出走表の直近4か月の回数です。右側のA級資料は固定し、S級の新しい出走表では更新しません。各欄に元の資料日を表示しています。—は未確認、0は確認済みの0です。</p>
+<p class="help">通常昇級と特別昇級を収録。年をまたぐ開催は正式昇級日より前にS級の初戦となる場合があります。選手名を押すと昇級前10場所を表示します。</p>
+<nav class="downloads"><a href="./202701.json" download="昇級選手2027前期.json">全員JSON</a><button id="csv" type="button">比較CSV</button></nav><noscript>一覧を表示するにはJavaScriptを有効にしてください。</noscript>
+</main></body></html>

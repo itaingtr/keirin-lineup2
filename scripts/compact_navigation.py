@@ -33,11 +33,12 @@ def _compact_odds(page, site, output):
 
 
 def _quick_links(day):
+    links=[('home-button','','トップ'),('calendar-button','calendar/index.html','日程'),
+           ('results-button','daily-results/index.html','全選手成績'),
+           ('odds-page-button','odds/index.html?date='+day,'オッズ')]
+    if day >= '20270101':links.insert(3,('promotion-button','promotion-riders/index.html','昇級選手'))
     return ''.join('<a class="refresh-button '+kind+'" href="'+BASE+path+'">'+label+'</a>'
-                   for kind,path,label in [('home-button','','トップ'),
-                                           ('calendar-button','calendar/index.html','日程'),
-                                           ('results-button','daily-results/index.html','全選手成績'),
-                                           ('odds-page-button','odds/index.html?date='+day,'オッズ')])
+                   for kind,path,label in links)
 
 
 def _day_link(day, offset, available, all_results):

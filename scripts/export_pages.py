@@ -299,6 +299,8 @@ def export(site,output,repository=REPOSITORY,*,allow_missing_current_history=Fal
     finals=export_finals(site,output,dates)
     from rider_search import export_search
     rider_search=export_search(site,output) if (site/'daily-results/search.html').is_file() else None
+    from promotion_cohort import export_cohort
+    promotion_cohort=export_cohort(site,output)
     if (site/'odds/index.html').is_file():
         from public_assets import publish_asset
         (output/'odds').mkdir(exist_ok=True)
@@ -321,7 +323,7 @@ def export(site,output,repository=REPOSITORY,*,allow_missing_current_history=Fal
             'calendar_index':BASE+'calendar/dates.json','calendar_days':len(calendar['days']),
             'previous_preview':preview,'previous_daily':previous,'ten_preview':ten_preview,'ten_daily':ten_daily,
             'daily_results':daily_results,'race_results':race_results,'rider_search':rider_search,
-            'compact_navigation':compact_navigation,'finals':finals}
+            'compact_navigation':compact_navigation,'finals':finals,'promotion_cohort':promotion_cohort}
 
 
 if __name__=='__main__':

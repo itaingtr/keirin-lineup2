@@ -10,3 +10,7 @@ if [[ "${LAYOUT_BROWSER:-chromium}" != webkit ]]; then
   node tests/test_desktop_view.cjs "$public_dir"
 fi
 node tests/test_lineup_fit.cjs "$public_dir"
+
+if [[ -f "$public_dir/promotion-riders/202701.json" ]]; then
+  node tests/test_promotion_directory.cjs "$public_dir"
+fi

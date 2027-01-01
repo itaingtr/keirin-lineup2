@@ -68,6 +68,8 @@ def verification_files(site):
                       'data/'+preview_day+'/previous-meetings.json'])
         if 'data-ten-meetings="true"' in (site/'index2.html').read_text():
             files.extend(['ten-meetings.js','ten-meetings.css','data/'+preview_day+'/ten-meetings.json'])
+    if (site/'promotion-riders').is_dir():
+        files.extend(p.relative_to(site).as_posix() for p in sorted((site/'promotion-riders').iterdir()) if p.is_file())
     # Calendar files are public build outputs, including the generated daily
     # link index before a separate calendar UI is supplied.
     if (site/'calendar').is_dir():
