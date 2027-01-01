@@ -1,6 +1,6 @@
 """Verified semester A-to-S directory with an immutable pre-promotion baseline."""
 from pathlib import Path
-from datetime import date,datetime,timezone
+from datetime import date,datetime,timezone,timedelta
 from copy import deepcopy
 import argparse,hashlib,json,re,unicodedata
 from display_json import encode
@@ -79,13 +79,26 @@ if __name__=='__main__':
     a.output.write_text(encode(data));print('COHORT IDENTITIES',len(profiles),'/',len(data['players']))
 
 
-def export_cohort(site,output):
+def semester(value):
+    return f'{value.year:04}{1 if value.month<7 else 7:02}'
+
+def adjacent(term,offset):
+    require(re.fullmatch(r'\d{4}(01|07)',term),'Invalid promotion term')
+    half=int(term[:4])*2+(term[4:]=='07')+offset
+    return f'{half//2:04}{7 if half%2 else 1:02}'
+
+def _term_data(site,output,term,today):
     from published_card import parse_page
     from public_assets import asset_version
     from venues import identity
-    site,output=Path(site),Path(output);pointer=site/'promotion-cohorts'/TERM/'current.json'
-    if not pointer.exists():return None
-    index=json.loads(pointer.read_text());require(len(index['players'])==index.get('expected_players',len(index['players'])),'Promotion cohort collection is not complete');rows=[];people={};ids=set()
+    site,output=Path(site),Path(output)
+    first=date(int(term[:4]),int(term[4:]),1);next_term=adjacent(term,1)
+    end=date(int(next_term[:4]),int(next_term[4:]),1)-timedelta(days=1);cutoff=(first-timedelta(days=1)).isoformat()
+    phase='previous' if today>end else 'future' if today<first else 'current'
+    base={'schema_version':1,'term':first.isoformat(),'baseline_cutoff':cutoff,'period_end':end.isoformat(),'phase':phase,'reference_date':min(today,end).isoformat(),'players':[]}
+    pointer=site/'promotion-cohorts'/term/'current.json'
+    if not pointer.exists():return base
+    index=json.loads(pointer.read_text());require(index.get('term')==first.isoformat() and index.get('baseline_cutoff',cutoff)==cutoff,'Cohort semester differs');require(len(index['players'])==index.get('expected_players',len(index['players'])),'Promotion cohort collection is not complete');rows=[];people={};ids=set()
     for ref in index['players']:
         row=read_checked(site,ref)
         require((row['player_id'],row['name'],int(row['period']))==(ref['player_id'],ref['name'],int(ref['period'])),'Cohort reference identity differs')
@@ -95,9 +108,9 @@ def export_cohort(site,output):
         if baseline:
             require(isinstance(baseline.get('stats'),list) and len(baseline['stats'])==6 and all(type(n) is int and n>=0 for n in baseline['stats']),'Invalid fixed A counts')
             require(type(baseline.get('score')) in (int,float) and 0<baseline['score']<200,'Invalid fixed A score')
-        require(not baseline or baseline['as_of']==CUTOFF and baseline['source_date']<=CUTOFF,'Fixed A baseline crosses cutoff')
+        require(not baseline or baseline['as_of']==cutoff and baseline['source_date']<=cutoff,'Fixed A baseline crosses cutoff')
         p={k:deepcopy(row.get(k)) for k in ('player_id','name','period','prefecture','birth_date','promotion','baseline','baseline_status','history_status','a_meetings','pre_meetings','pre_history_before','identity_source_url')}
-        if not p['promotion']:p['promotion']={'date':'2027-01-01','kind':'regular','from_class':row['previous_class'],'to_class':row['announced_class']}
+        if not p['promotion']:p['promotion']={'date':first.isoformat(),'kind':'regular','from_class':row['previous_class'],'to_class':row['announced_class']}
         people[compact(p['name']),int(p['period'])]=p;rows.append(p)
     # Reuse only exact, observed S-class entries after this class transition.
     # The fixed A snapshot is never recomputed by daily exports.
@@ -108,6 +121,7 @@ def export_cohort(site,output):
             kind=compact(race.get('raceType',''))
             if not kind.startswith('S級'):continue
             ident=identity(race['source']);day=ident['date'];actual=day[:4]+'-'+day[4:6]+'-'+day[6:]
+            if actual>end.isoformat():continue
             for member in race['players']:
                 p=people.get((compact(member['name']),int(member['period'])))
                 if not p:continue
@@ -119,14 +133,55 @@ def export_cohort(site,output):
     catalogue=output/'daily-results/riders.json'
     stock={p['player_id']:p for p in json.loads(catalogue.read_text()).get('players',[])} if catalogue.exists() else {}
     for p in rows:
-        saved=stock.get(p['player_id'])
+        saved=stock.get(p['player_id']) if phase!='previous' else None
         if saved and compact(saved['name'])==compact(p['name']) and int(saved['period'])==int(p['period']):
             for key in ('age','style','history_ref','recent_meetings'):p[key]=deepcopy(saved.get(key))
+            p['recent_meetings']=[m for m in p.get('recent_meetings') or [] if m['start_date']<=end.isoformat()]
+        if phase=='previous' and p.get('latest_s'):
+            # Use the date-pinned reference rather than today's rolling catalogue.
+            dated=output/'data'/p['latest_s']['date'].replace('-','')/'ten-meetings.json'
+            if dated.exists():
+                daily=json.loads(dated.read_text())
+                for race in daily.get('races',[]):
+                    if race['source_url']!=p['latest_s']['source_url']:continue
+                    for member in race['players']:
+                        if (member.get('player_id'),compact(member['name']),str(member['period']))!=(p['player_id'],compact(p['name']),str(p['period'])):continue
+                        ref=member.get('history_ref')
+                        if not ref:continue
+                        record=read_checked(site,ref)
+                        allowed=[dict(m,days=[d for d in m['days'] if d['race_date']<=end.isoformat()]) for m in record['meetings']]
+                        from rider_search import recent_meetings
+                        p['history_ref']=deepcopy(ref);p['recent_meetings']=recent_meetings([m for m in allowed if m['days']])
+    return {**base,'roster_source':index['roster_source'],'players':rows}
+
+
+def export_cohort(site,output,*,today=None):
+    from public_assets import asset_version
+    site,output=Path(site),Path(output)
+    if not (site/'promotion-cohorts').exists():return None
+    today=today or datetime.now(timezone(timedelta(hours=9))).date();current=semester(today)
+    available={p.parent.name for p in (site/'promotion-cohorts').glob('*/current.json') if re.fullmatch(r'\d{4}(01|07)',p.parent.name)}
+    terms=set(available)|{current,adjacent(current,-1),adjacent(current,1)}
+    for term in available:terms.update((adjacent(term,-1),adjacent(term,1)))
     destination=output/'promotion-riders';destination.mkdir(parents=True,exist_ok=True)
-    data={'schema_version':1,'term':index['term'],'baseline_cutoff':CUTOFF,'roster_source':index['roster_source'],'players':rows}
-    (destination/'202701.json').write_text(encode(data))
-    page=(site/'promotion-riders/index.html').read_text()
+    assets={}
     for name in ('app.js','style.css'):
-        raw=(site/'promotion-riders'/name).read_bytes();(destination/name).write_bytes(raw);page=page.replace('./'+name+'"','./'+name+'?v='+asset_version(raw)+'"')
-    (destination/'index.html').write_text(page)
-    return {'players':len(rows),'fixed_baselines':sum(bool(p['baseline']) for p in rows),'ten_meetings':sum(len(p['pre_meetings'] or [])==10 for p in rows),'path':'promotion-riders/202701.json'}
+        raw=(site/'promotion-riders'/name).read_bytes();(destination/name).write_bytes(raw);assets[name]=asset_version(raw)
+    template=(site/'promotion-riders/index.html').read_text();active=None
+    for term in sorted(terms):
+        data=_term_data(site,output,term,today);(destination/(term+'.json')).write_text(encode(data))
+        label=f'{int(term[:4])}年{int(term[4:])}月期'
+        def page(nested):
+            relative='../' if nested else './'
+            result=template.replace('__TERM__',data['term']).replace('__TERM_LABEL__',label).replace('__CUTOFF__',data['baseline_cutoff']).replace('__CUTOFF_LABEL__',data['baseline_cutoff'].replace('-','/')).replace('__REFERENCE_DATE__',data['reference_date']).replace('__PERIOD_END__',data['period_end']).replace('__DATA_URL__',relative+term+'.json')
+            result=result.replace('__PREVIOUS_URL__','/keirin-lineup2/promotion-riders/'+adjacent(term,-1)+'/').replace('__NEXT_URL__','/keirin-lineup2/promotion-riders/'+adjacent(term,1)+'/')
+            for ident,offset in (('previous-term',-1),('next-term',1)):
+                if adjacent(term,offset) not in terms:
+                    url='/keirin-lineup2/promotion-riders/'+adjacent(term,offset)+'/'
+                    result=result.replace('id="'+ident+'" href="'+url+'"','id="'+ident+'" aria-disabled="true" title="この期の資料は未登録"')
+            for name,version in assets.items():result=result.replace('./'+name+'"',relative+name+'?v='+version+'"')
+            return result
+        dated=destination/term;dated.mkdir(exist_ok=True);(dated/'index.html').write_text(page(True))
+        if term==current:
+            (destination/'index.html').write_text(page(False));active=data
+    return {'term':current,'players':len(active['players']),'fixed_baselines':sum(bool(p['baseline']) for p in active['players']),'ten_meetings':sum(len(p['pre_meetings'] or [])==10 for p in active['players']),'path':'promotion-riders/'+current+'.json','terms':sorted(available)}
