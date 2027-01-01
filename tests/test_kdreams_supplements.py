@@ -1,6 +1,6 @@
 """Outage policy uses observed K data while retaining checked official versions."""
 from copy import deepcopy
-from datetime import datetime,timezone
+from datetime import datetime,timedelta,timezone
 import json,os,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -37,7 +37,7 @@ class KOnlyFlagTests(unittest.TestCase):
             self.assertIsNone(day['home']);self.assertEqual(day['flags_provider'],'kdreams')
             self.assertEqual(day['flag_sources']['back']['url'],K['source_url'])
             with patch.dict(os.environ,{'KEIRIN_SOURCE_POLICY':'official'}):
-                later=datetime(2027,1,1,tzinfo=timezone.utc)
+                later=datetime.fromisoformat(data['checked_at'])+timedelta(hours=1)
                 self.assertIn(IDENTIFIER,recent_flags.pending(display(),folder,now=later))
 
     @patch.dict(os.environ,{'KEIRIN_SOURCE_POLICY':'kdreams'})
