@@ -39,3 +39,5 @@ main:has(#rider:not([hidden]))>.directory-help,main:has(#rider:not([hidden]))>.h
 .directory-name-button{font-size:11.5px;line-height:13px}.directory-number{font-size:8.5px}.person-meta{font-size:10px;line-height:11px}.person-term-age{font-size:8.5px}.birthday-done{font-size:7px}.count-label{font-size:6.5px}.count-value{font-size:11px;line-height:16px;min-height:16px}.count-item[data-stat=s] .count-value{font-size:10px}.directory-score{font-size:11px}.directory-recent{font-size:10.5px}.recent-line{line-height:13px;min-height:13px}.recent-venue{font-size:8px}
 #techniques{flex-basis:119px}.detail-counts{width:119px}#techniques .count-value{font-size:14px}#techniques [data-stat=s] .count-value{font-size:13px}.rider-heading h2{font-size:16px}.rider-heading .person-meta{font-size:11px}.rider-heading .person-term-age{font-size:10px}.meeting{grid-template-columns:76px minmax(0,1fr);gap:3px}.meeting-results{gap:0 3px}.run{min-width:25px}
 }
+
+.count-item[data-stat="b"].count-high .count-value{color:#1565c0;font-weight:700}
