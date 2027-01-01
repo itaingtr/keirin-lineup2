@@ -18,7 +18,7 @@ class PromotionCohortTests(unittest.TestCase):
    dated=site/'line20270101.html';dated.mkdir();race={'source':'https://keirin.kdreams.jp/toride/racedetail/2320270101010009/','raceType':'S級予選','players':[{'no':6,'name':row['name'],'period':'117','stats':[8,7,6,5,4,3],'rawScore':98.0}]}
    def write(): (dated/'index.html').write_text('const races='+json.dumps([race])+';\nconst body=')
    write();export_cohort(site,output,today=date(2027,1,1));first=json.loads((output/'promotion-riders/202701.json').read_text())['players'][0]
-   self.assertEqual(first['baseline']['stats'],[1,2,3,4,5,6]);self.assertEqual(first['latest_s']['score'],98.0)
+   self.assertEqual(first['baseline']['stats'],[1,2,3,4,5,6]);self.assertEqual(first['latest_s']['score'],98.0);self.assertEqual(first['score_difference'],9.96)
    race['players'][0]['rawScore']=101.25;write();export_cohort(site,output,today=date(2027,1,1));second=json.loads((output/'promotion-riders/202701.json').read_text())['players'][0]
    self.assertEqual(first['baseline'],second['baseline']);self.assertEqual(second['latest_s']['score'],101.25)
    # A later S-class entry must not change the previous semester's final page.
@@ -41,6 +41,11 @@ class PromotionCohortTests(unittest.TestCase):
    self.assertIn('data-term="2027-07-01"',(output/'promotion-riders/index.html').read_text())
    self.assertTrue((output/'promotion-riders/202701/index.html').exists())
    self.assertEqual(json.loads((output/'promotion-riders/202707.json').read_text())['players'],[])
+   # Missing scores stay missing; a confirmed zero is still a real observation.
+   for score,expected in [(88.04,0.0),(85.03,-3.01),(0.0,-88.04),(None,None)]:
+    race['players'][0]['rawScore']=score;write();export_cohort(site,output,today=date(2027,1,1))
+    value=json.loads((output/'promotion-riders/202701.json').read_text())['players'][0]['score_difference']
+    self.assertEqual(value,expected)
    (site/ref['path']).write_text('{}')
    with self.assertRaisesRegex(ValueError,'checksum'):read_checked(site,ref)
 

@@ -3,6 +3,7 @@ from pathlib import Path
 from datetime import date,datetime,timezone,timedelta
 from copy import deepcopy
 import argparse,hashlib,json,re,unicodedata
+from decimal import Decimal
 from display_json import encode
 from venues import VENUES
 
@@ -184,6 +185,8 @@ def _term_data(site,output,term,today):
         # A collected first-S table supersedes the preserved last A table.
         # Both original observations remain downloadable with their source dates.
         p['promotion_stats']=deepcopy(p.get('promotion_entry') or p.get('baseline'))
+        current=(p.get('latest_s') or {}).get('score');entry=(p.get('promotion_stats') or {}).get('score')
+        p['score_difference']=float(Decimal(str(current))-Decimal(str(entry))) if current is not None and entry is not None else None
     return {**base,'roster_source':index['roster_source'],'players':rows}
 
 
@@ -197,7 +200,7 @@ def export_cohort(site,output,*,today=None):
     for term in available:terms.update((adjacent(term,-1),adjacent(term,1)))
     destination=output/'promotion-riders';destination.mkdir(parents=True,exist_ok=True)
     assets={}
-    for name in ('app.js','style.css'):
+    for name in ('app.js','style.css','spreadsheet.js'):
         raw=(site/'promotion-riders'/name).read_bytes();(destination/name).write_bytes(raw);assets[name]=asset_version(raw)
     template=(site/'promotion-riders/index.html').read_text();active=None
     for term in sorted(terms):
