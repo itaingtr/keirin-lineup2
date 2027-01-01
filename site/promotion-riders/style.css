@@ -13,3 +13,8 @@ body{font-size:13px;background:#f5f7f5;color:#203c31}main{max-width:1100px;paddi
 .directory-table{min-width:594px}.directory-table .col-name{width:104px}.player-name .person-meta{display:block;position:static;font-size:10px;line-height:12px;white-space:nowrap}.player-name .person-meta span{display:inline;font-size:inherit;line-height:inherit}.special-promotion{font-size:11px;color:#d32f2f;font-weight:700;margin-left:2px}.meeting-ranks a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 @media(max-width:640px){.directory-table{min-width:390px}.directory-table .col-name{width:80px}.player-name .person-meta{font-size:9px;line-height:11px}}
 @media(max-width:360px){.directory-table{min-width:342px}.directory-table .col-name{width:74px}.player-name .person-meta{font-size:8.5px;line-height:10px}}
+
+/* Two narrow result rows immediately after the pinned rider identity. */
+.directory-table{width:656px;min-width:656px}.directory-table .col-name{width:90px}.directory-table .col-recent{width:76px}.recent-line{gap:2px;line-height:14px;min-height:14px}.recent-venue{font-size:9px;max-width:4em;overflow:hidden}.recent-placings{font-size:11px;gap:2px}.recent-placings a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:640px){.directory-table{width:454px;min-width:454px}.directory-table .col-name{width:74px}.directory-table .col-recent{width:70px}.recent-placings{font-size:11px;gap:1px}.recent-venue{font-size:8px}.recent-line{gap:1px}}
+@media(max-width:360px){.directory-table{width:402px;min-width:402px}.directory-table .col-name{width:70px}.directory-table .col-recent{width:64px}.recent-placings{font-size:10px}.recent-venue{font-size:7.5px}.recent-line{line-height:13px;min-height:13px}}

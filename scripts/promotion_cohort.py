@@ -93,9 +93,9 @@ def _term_data(site,output,term,today):
     from venues import identity
     site,output=Path(site),Path(output)
     first=date(int(term[:4]),int(term[4:]),1);next_term=adjacent(term,1)
-    end=date(int(next_term[:4]),int(next_term[4:]),1)-timedelta(days=1);cutoff=(first-timedelta(days=1)).isoformat()
+    freeze=date(int(next_term[:4]),int(next_term[4:]),1);end=freeze-timedelta(days=1);cutoff=(first-timedelta(days=1)).isoformat()
     phase='previous' if today>end else 'future' if today<first else 'current'
-    base={'schema_version':1,'term':first.isoformat(),'baseline_cutoff':cutoff,'period_end':end.isoformat(),'phase':phase,'reference_date':min(today,end).isoformat(),'players':[]}
+    base={'schema_version':1,'term':first.isoformat(),'baseline_cutoff':cutoff,'period_end':freeze.isoformat(),'stats_freeze_date':freeze.isoformat(),'phase':phase,'reference_date':min(today,freeze).isoformat(),'players':[]}
     pointer=site/'promotion-cohorts'/term/'current.json'
     if not pointer.exists():return base
     index=json.loads(pointer.read_text());require(index.get('term')==first.isoformat() and index.get('baseline_cutoff',cutoff)==cutoff,'Cohort semester differs');require(len(index['players'])==index.get('expected_players',len(index['players'])),'Promotion cohort collection is not complete');rows=[];people={};ids=set()
@@ -109,7 +109,21 @@ def _term_data(site,output,term,today):
             require(isinstance(baseline.get('stats'),list) and len(baseline['stats'])==6 and all(type(n) is int and n>=0 for n in baseline['stats']),'Invalid fixed A counts')
             require(type(baseline.get('score')) in (int,float) and 0<baseline['score']<200,'Invalid fixed A score')
         require(not baseline or baseline['as_of']==cutoff and baseline['source_date']<=cutoff,'Fixed A baseline crosses cutoff')
-        p={k:deepcopy(row.get(k)) for k in ('player_id','name','period','prefecture','birth_date','promotion','baseline','baseline_status','history_status','a_meetings','pre_meetings','pre_history_before','identity_source_url')}
+        for key in ('promotion_entry','frozen_current'):
+            observation=row.get(key)
+            if not observation:continue
+            require(isinstance(observation.get('stats'),list) and len(observation['stats'])==6 and all(type(n) is int and n>=0 for n in observation['stats']),'Invalid semester snapshot counts')
+            require(type(observation.get('score')) in (int,float) and 0<=observation['score']<200,'Invalid semester snapshot score')
+            require(str(observation.get('source_url','')).startswith('https://keirin.kdreams.jp/'),'Unverified semester snapshot source')
+            observed=observation.get('source_date') or observation.get('date')
+            require(observed and date.fromisoformat(observed)<=freeze,'Semester snapshot crosses boundary')
+            if key=='promotion_entry' and row.get('first_s'):require(observed==row['first_s']['date'],'First S observation date differs')
+        p={k:deepcopy(row.get(k)) for k in ('player_id','name','period','prefecture','birth_date','promotion','baseline','baseline_status','promotion_entry','promotion_entry_status','frozen_current','frozen_previous_meetings','history_status','a_meetings','pre_meetings','pre_history_before','identity_source_url')}
+        pref=p.get('prefecture') or ''
+        if pref and pref!='北海道' and not pref.endswith(('都','府','県')):p['prefecture']=pref+('府' if pref in ('大阪','京都') else '都' if pref=='東京' else '県')
+        if phase=='previous' and p.get('frozen_current'):
+            require(p['frozen_current']['date']<=freeze.isoformat(),'Frozen current crosses semester boundary')
+            p['latest_s']=deepcopy(p['frozen_current'])
         if not p['promotion']:p['promotion']={'date':first.isoformat(),'kind':'regular','from_class':row['previous_class'],'to_class':row['announced_class']}
         people[compact(p['name']),int(p['period'])]=p;rows.append(p)
     # Reuse only exact, observed S-class entries after this class transition.
@@ -121,13 +135,14 @@ def _term_data(site,output,term,today):
             kind=compact(race.get('raceType',''))
             if not kind.startswith('S級'):continue
             ident=identity(race['source']);day=ident['date'];actual=day[:4]+'-'+day[4:6]+'-'+day[6:]
-            if actual>end.isoformat():continue
+            if actual>min(today,freeze).isoformat():continue
             for member in race['players']:
                 p=people.get((compact(member['name']),int(member['period'])))
                 if not p:continue
+                if phase=='previous' and p.get('frozen_current'):continue
                 if member.get('playerId') and member['playerId']!=p['player_id']:continue
                 if (date.fromisoformat(actual)-date.fromisoformat(p['promotion']['date'])).days < -7:continue
-                p['latest_s']={'date':actual,'source_url':race['source'],'stats':deepcopy(member['stats']),'score':member.get('rawScore'),'meeting_results':deepcopy(member.get('meetingResults',[])),'age':member.get('age'),'style':member.get('style')}
+                p['latest_s']={'date':actual,'source_url':race['source'],'stats':deepcopy(member['stats']),'score':member.get('rawScore'),'meeting_results':deepcopy(member.get('meetingResults',[])),'age':member.get('age'),'style':member.get('style'),'total_starts':member.get('totalStarts',member.get('total_starts'))}
     # Standard read-only catalogue provides the same profile/count display and
     # pinned rider-history references used by 全選手成績.
     catalogue=output/'daily-results/riders.json'
@@ -136,7 +151,7 @@ def _term_data(site,output,term,today):
         saved=stock.get(p['player_id']) if phase!='previous' else None
         if saved and compact(saved['name'])==compact(p['name']) and int(saved['period'])==int(p['period']):
             for key in ('age','style','history_ref','recent_meetings'):p[key]=deepcopy(saved.get(key))
-            p['recent_meetings']=[m for m in p.get('recent_meetings') or [] if m['start_date']<=end.isoformat()]
+            p['recent_meetings']=[m for m in p.get('recent_meetings') or [] if m['start_date']<=min(today,freeze).isoformat()]
         if phase=='previous' and p.get('latest_s'):
             # Use the date-pinned reference rather than today's rolling catalogue.
             dated=output/'data'/p['latest_s']['date'].replace('-','')/'ten-meetings.json'
@@ -149,9 +164,26 @@ def _term_data(site,output,term,today):
                         ref=member.get('history_ref')
                         if not ref:continue
                         record=read_checked(site,ref)
-                        allowed=[dict(m,days=[d for d in m['days'] if d['race_date']<=end.isoformat()]) for m in record['meetings']]
+                        allowed=[dict(m,days=[d for d in m['days'] if d['race_date']<=min(today,freeze).isoformat()]) for m in record['meetings']]
                         from rider_search import recent_meetings
                         p['history_ref']=deepcopy(ref);p['recent_meetings']=recent_meetings([m for m in allowed if m['days']])
+    for p in rows:
+        # Full meeting records retain verified digest coordinates for direct clips.
+        meetings=deepcopy(p.get('pre_meetings') or [])+deepcopy(p.get('frozen_previous_meetings') or [])
+        if p.get('history_ref'):
+            record=read_checked(site,p['history_ref'])
+            require((record['player_id'],compact(record['name']),str(record['period']))==(p['player_id'],compact(p['name']),str(p['period'])),'Recent history identity differs')
+            meetings.extend(record.get('meetings',[]))
+        unique={}
+        for m in meetings:
+            days=[d for d in m.get('days',[]) if d.get('race_date','9999')<=min(today,freeze).isoformat()]
+            if not days:continue
+            key=(m.get('venue_code',m['venue']),m['start_date'])
+            unique[key]={**m,'days':days}
+        p['previous_meetings']=sorted(unique.values(),key=lambda m:m['start_date'])[-2:]
+        # A collected first-S table supersedes the preserved last A table.
+        # Both original observations remain downloadable with their source dates.
+        p['promotion_stats']=deepcopy(p.get('promotion_entry') or p.get('baseline'))
     return {**base,'roster_source':index['roster_source'],'players':rows}
 
 

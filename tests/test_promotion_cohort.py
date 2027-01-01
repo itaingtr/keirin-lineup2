@@ -22,12 +22,22 @@ class PromotionCohortTests(unittest.TestCase):
    race['players'][0]['rawScore']=101.25;write();export_cohort(site,output,today=date(2027,1,1));second=json.loads((output/'promotion-riders/202701.json').read_text())['players'][0]
    self.assertEqual(first['baseline'],second['baseline']);self.assertEqual(second['latest_s']['score'],101.25)
    # A later S-class entry must not change the previous semester's final page.
-   july=site/'line20270701.html';july.mkdir();future=deepcopy(race);future['source']=future['source'].replace('2320270101010009','2320270701010009');future['players'][0]['rawScore']=120.0
+   boundary=site/'line20270701.html';boundary.mkdir();on_boundary=deepcopy(race);on_boundary['source']=on_boundary['source'].replace('2320270101010009','2320270701010009');on_boundary['players'][0]['rawScore']=105.5
+   (boundary/'index.html').write_text('const races='+json.dumps([on_boundary])+';\nconst body=')
+   july=site/'line20270702.html';july.mkdir();future=deepcopy(race);future['source']=future['source'].replace('2320270101010009','2320270702010009');future['players'][0]['rawScore']=120.0
    (july/'index.html').write_text('const races='+json.dumps([future])+';\nconst body=')
    export_cohort(site,output,today=date(2027,7,1))
    archived=json.loads((output/'promotion-riders/202701.json').read_text())
-   self.assertEqual(archived['phase'],'previous');self.assertEqual(archived['players'][0]['latest_s']['score'],101.25)
+   self.assertEqual(archived['stats_freeze_date'],'2027-07-01');self.assertEqual(archived['reference_date'],'2027-07-01');self.assertEqual(archived['phase'],'previous');self.assertEqual(archived['players'][0]['latest_s']['score'],105.5)
    self.assertEqual(archived['players'][0]['baseline'],first['baseline'])
+   # Once saved, even a later source correction cannot refresh the final snapshot.
+   row['frozen_current']={'date':'2027-07-01','source_url':on_boundary['source'],'stats':[2,3,4,5,6,7],'score':105.5}
+   row['frozen_previous_meetings']=[{'venue':'取手','venue_code':'23','start_date':'2027-06-29','days':[{'race_date':'2027-06-29','order':1},{'race_date':'2027-07-01','order':2},{'race_date':'2027-07-02','order':3}]}]
+   fixed=immutable(site,'promotion-cohorts/202701/players/015421',row);pointer['players']=[{'player_id':row['player_id'],'name':row['name'],'period':117,**fixed}];(site/'promotion-cohorts/202701/current.json').write_text(json.dumps(pointer))
+   on_boundary['players'][0]['rawScore']=130.0;(boundary/'index.html').write_text('const races='+json.dumps([on_boundary])+';\nconst body=')
+   export_cohort(site,output,today=date(2027,7,5));frozen=json.loads((output/'promotion-riders/202701.json').read_text())['players'][0]
+   self.assertEqual(frozen['latest_s']['score'],105.5)
+   self.assertEqual([d['race_date'] for d in frozen['previous_meetings'][0]['days']],['2027-06-29','2027-07-01'])
    self.assertIn('data-term="2027-07-01"',(output/'promotion-riders/index.html').read_text())
    self.assertTrue((output/'promotion-riders/202701/index.html').exists())
    self.assertEqual(json.loads((output/'promotion-riders/202707.json').read_text())['players'],[])
